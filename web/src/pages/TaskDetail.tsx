@@ -9,8 +9,6 @@ import {
   Play,
   Search,
   Square,
-  TrendingUp,
-  LayoutDashboard, Route, ScrollText, History, Network, Fingerprint, FolderOpen, FileText, Waypoints,
 } from "lucide-react";
 import api from "../api/client";
 import { apiErrorMessage } from "../api/errors";
@@ -29,33 +27,20 @@ import IntentsTab from "../components/tabs/IntentsTab";
 import AgentsTab from "../components/tabs/AgentsTab";
 import LogsTab from "../components/tabs/LogsTab";
 import TraceTab from "../components/tabs/TraceTab";
-import ResultsPanel from "../components/workbench/ResultsPanel";
+import ResultsPanel from "../components/chat/ResultsPanel";
 import ReportTab from "../components/tabs/ReportTab";
 import WorkspaceTab from "../components/tabs/WorkspaceTab";
 import TrafficTab from "../components/tabs/TrafficTab";
 import TopologyTab from "../components/tabs/TopologyTab";
 import AttackGraphOverview from "../components/AttackGraphOverview";
+import { getTaskNavItems, TASK_NAV_ITEMS, type TaskSection } from "../components/tabs/taskNavigation";
 import "../styles/execution-workspace.css";
 import { isTaskRunning, isTerminalTaskStatus } from "../utils/taskStatus";
 import { isConsolePath } from "../utils/projectNavigation";
-import ProjectLink from "../components/workbench/ProjectLink";
+import ProjectLink from "../components/chat/ProjectLink";
 import { useTaskEventStream } from "../hooks/useTaskEventStream";
 
-type TaskSection = "results" | "overview" | "objective" | "topology" | "logs" | "process" | "traffic" | "findings" | "artifacts" | "report";
-
-const NAV_ITEMS = [
-  { value: "overview", label: "任务概览", icon: LayoutDashboard },
-  { value: "objective", label: "目标链路", icon: Route },
-  { value: "topology", label: "隧道与资产", icon: Waypoints },
-  { value: "process", label: "执行过程", icon: History },
-  { value: "logs", label: "实时日志", icon: ScrollText },
-  { value: "results", label: "本次成果", icon: Fingerprint },
-  { value: "traffic", label: "网络流量", icon: Network },
-  { value: "findings", label: "发现与漏洞", icon: Fingerprint },
-  { value: "artifacts", label: "工作区文件", icon: FolderOpen },
-  { value: "report", label: "渗透报告", icon: FileText },
-] as const;
-const VALID_SECTIONS = new Set<string>(NAV_ITEMS.map((item) => item.value));
+const VALID_SECTIONS = new Set<string>(TASK_NAV_ITEMS.map((item) => item.value));
 const LEGACY_TAB_MAP: Record<string, TaskSection> = {
   "attack-chain": "objective", "attack-graph": "objective", run: "logs", vuln: "findings", workspace: "artifacts",
 };
@@ -93,7 +78,7 @@ function viewFromParams(searchParams: URLSearchParams): {
 
 const continueSchema = z.object({
   goal: z.string().min(1, "请填写本轮工作目标"),
-  quick_foothold: z.boolean(),
+  stop_at_control: z.boolean(),
   internal_pentest: z.boolean().optional(),
   max_runtime: z.coerce.number().int("请输入整数秒").min(0, "不能为负数"),
   auto_start: z.boolean(),
@@ -195,18 +180,9 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
     onError: (error) => toast.error(apiErrorMessage(error, "操作失败")),
   });
 
-  const promoteMutation = useMutation({
-    mutationFn: () => api.post(`/api/tasks/${taskId}/promote`),
-    onSuccess: () => {
-      toast.success("已升级为常规深挖任务");
-      invalidate();
-    },
-    onError: (error) => toast.error(apiErrorMessage(error, "升级失败")),
-  });
-
   const continueForm = useForm<ContinueForm>({
     resolver: zodResolver(continueSchema),
-    defaultValues: { quick_foothold: false, internal_pentest: false, auto_start: true, max_runtime: 0 },
+    defaultValues: { stop_at_control: false, internal_pentest: false, auto_start: true, max_runtime: 0 },
   });
   const continueMutation = useMutation({
     mutationFn: (values: ContinueForm) =>
@@ -214,7 +190,7 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
         goal: values.goal,
         max_runtime: values.max_runtime,
         auto_start: values.auto_start,
-        operation_mode: values.quick_foothold ? "QUICK_FOOTHOLD" : null,
+        stop_at_control: Boolean(values.stop_at_control),
         ...(task?.execution_profile === "PENTEST" ? { internal_pentest: Boolean(values.internal_pentest) } : {}),
       }),
     onSuccess: () => {
@@ -230,7 +206,7 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
       goal: task?.goal || "基于已有 Findings 与工作区继续深入分析",
       max_runtime: task?.max_runtime ?? 0,
       auto_start: true,
-      quick_foothold: task?.operation_mode === "QUICK_FOOTHOLD",
+      stop_at_control: Boolean(task?.stop_at_control),
       internal_pentest: Boolean(task?.internal_pentest),
     });
     setContinueOpen(true);
@@ -296,7 +272,7 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="text-[19px] font-semibold tracking-[-0.015em] text-ink">#{task.id} {task.name}</h1>
-            <StatusPill status={task.status} />
+            <StatusPill status={task.status} stopReason={task.stop_reason} />
             {task.governance_label && <TaskGovernanceTag task={task} />}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
@@ -334,12 +310,6 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
             <Button variant="primary" onClick={openContinue}>
               <Forward />
               继续下一轮
-            </Button>
-          )}
-          {!readOnly && task.operation_mode === "QUICK_FOOTHOLD" && (
-            <Button variant="primary" onClick={() => promoteMutation.mutate()} disabled={promoteMutation.isPending}>
-              <TrendingUp />
-              升级为常规深挖
             </Button>
           )}
         </div>
@@ -384,7 +354,7 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
 
       <Tabs.Root value={section} onValueChange={(value) => setSection(value as TaskSection)} className="execution-workspace">
         <Tabs.List aria-label="执行记录导航" className="execution-navigation">
-          {NAV_ITEMS.filter((item) => item.value !== "objective" || task.project_id).map((item) => (
+          {getTaskNavItems(Boolean(task.project_id)).map((item) => (
             <Tabs.Trigger key={item.value} value={item.value} className="execution-nav-item">
               <item.icon />{item.label}
             </Tabs.Trigger>
@@ -473,7 +443,7 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
         <Tabs.Content value="results"><ResultsPanel scope={{ project_id: task.project_id ?? undefined, task_id: taskId }} syncUrl /></Tabs.Content>
 
         <Tabs.Content value="report" className="pt-4">
-          <ReportTab readOnly={readOnly} taskId={taskId} hasReport={task.has_report} operationMode={task.operation_mode} />
+          <ReportTab readOnly={readOnly} taskId={taskId} hasReport={task.has_report} />
         </Tabs.Content>
         </div>
       </Tabs.Root>
@@ -515,17 +485,17 @@ export default function TaskDetail({ readOnly = false }: { readOnly?: boolean })
             </Field>
             <div className="flex items-start justify-between gap-4 rounded-md border border-line px-3.5 py-3">
               <div>
-                <span id="continue-quick-foothold-label" className="block text-[13px] font-medium text-ink">快速打点模式</span>
+                <span id="continue-stop-at-control-label" className="block text-[13px] font-medium text-ink">点到为止合规边界</span>
                 <span className="mt-0.5 block text-[11.5px] leading-relaxed text-ink-3">
-                  只聚焦高危漏洞，取得权限形成可报告证据即停链，不做落脚点续打或横向。
+                  取得控制或突破类高危实证即止（stop_at_control），禁止后渗透、提权与内网横向；不限制 AI 自主策略决策。
                 </span>
               </div>
               <Controller
                 control={continueForm.control}
-                name="quick_foothold"
+                name="stop_at_control"
                 render={({ field }) => (
                   <Switch
-                    aria-labelledby="continue-quick-foothold-label"
+                    aria-labelledby="continue-stop-at-control-label"
                     checked={field.value}
                     onCheckedChange={field.onChange}
                   />

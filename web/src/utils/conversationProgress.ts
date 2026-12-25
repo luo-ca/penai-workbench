@@ -1,4 +1,4 @@
-import type { WorkSnapshot } from "../api/workbench";
+import type { WorkSnapshot } from "../api/chat";
 
 const timeFormatter = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit" });
 const dateFormatter = new Intl.DateTimeFormat("zh-CN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });

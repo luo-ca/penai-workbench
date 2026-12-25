@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   convState: { loading: false, data: undefined as unknown },
 }));
 
-vi.mock("../../api/workbench", () => ({
+vi.mock("../../api/chat", () => ({
   getBootstrap: mocks.getBootstrap,
   listConversations: mocks.listConversations,
   newConversation: vi.fn(),
@@ -19,8 +19,8 @@ vi.mock("../../api/workbench", () => ({
   commandSharedWork: vi.fn(),
 }));
 
-vi.mock("../../context/WorkbenchStore", () => ({
-  useWorkbenchConversation: () => mocks.convState,
+vi.mock("../../context/ChatStore", () => ({
+  useChatConversation: () => mocks.convState,
   refreshConversation: vi.fn(),
   loadOlderMessages: vi.fn(),
 }));
@@ -62,7 +62,7 @@ describe("MobileChat", () => {
             project_name: "移动端测试项目",
             status: "RUNNING",
             stage: "EXECUTING",
-            spec: { name: "移动巡检任务", kind: "PENTEST", strategy: "STANDARD", targets: [], goal: "", cadence: { mode: "ONCE", interval_seconds: null }, limits: {}, acceptance: [] },
+            spec: { name: "移动巡检任务", kind: "PENTEST", stop_at_control: false, targets: [], goal: "", cadence: { mode: "ONCE", interval_seconds: null }, limits: {}, acceptance: [] },
             tasks: [],
             events: [],
             can_control: false,

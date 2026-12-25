@@ -27,7 +27,7 @@ export default function CopilotMarkdown({
                   const url = new URL(props.href, window.location.origin);
                   if (
                     url.origin === window.location.origin &&
-                    url.pathname === "/workbench/results"
+                    url.pathname === "/chat/results"
                   ) {
                     event.preventDefault();
                     onResultLink(url.href);

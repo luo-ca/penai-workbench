@@ -672,4 +672,59 @@ describe("AssetRelationGraph", () => {
       HTMLElement.prototype.requestFullscreen = origReqFs;
     }
   });
+
+  it("自动过滤 CIDR 网段节点，不把网段卡片渲染进外部访问面", async () => {
+    const dataWithCidr: AssetGraphData = {
+      nodes: [
+        {
+          id: 103,
+          kind: "ADDRESS",
+          asset_type: "CIDR",
+          display_value: "172.30.20.0/24",
+          status: "DISCOVERED",
+          is_managed: true,
+        },
+        {
+          id: 102,
+          kind: "HOST",
+          asset_type: "HOST",
+          display_value: "n8n-edge",
+          status: "VERIFIED",
+          is_managed: true,
+          roles: ["ENTRY", "FOOTHOLD"],
+          networks: ["172.30.10.0/24"],
+        },
+        {
+          id: 104,
+          kind: "ADDRESS",
+          asset_type: "IP",
+          display_value: "172.30.20.20",
+          status: "DISCOVERED",
+          is_managed: true,
+          roles: ["TARGET"],
+          networks: ["172.30.20.0/24"],
+        },
+      ],
+      edges: [
+        {
+          id: "e-reach",
+          source: 102,
+          target: 104,
+          relation_type: "NETWORK_REACHABLE",
+        },
+      ],
+      tunnels: [],
+      labels: {},
+    };
+
+    vi.mocked(api.get).mockResolvedValueOnce({ data: dataWithCidr });
+    render(<AssetRelationGraph projectId={91} />);
+
+    await screen.findByText("n8n-edge");
+    expect(screen.getByText("172.30.20.20")).toBeInTheDocument();
+    expect(screen.getByText("网段 172.30.20.0/24")).toBeInTheDocument();
+    expect(screen.queryByText("外部访问面 / 入口资产")).not.toBeInTheDocument();
+    // 仅有 172.30.20.20 卡片内的归属网段微章，不会再生成独立的 CIDR 节点卡片
+    expect(screen.getAllByText("172.30.20.0/24")).toHaveLength(1);
+  });
 });

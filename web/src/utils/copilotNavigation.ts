@@ -1,10 +1,10 @@
 import { matchPath } from "react-router-dom";
-import type { ContextRef } from "../api/workbench";
+import type { ContextRef } from "../api/chat";
 import { APP_ROUTES } from "../product";
 
 const contextRoutes: Array<[string, ContextRef["kind"]]> = [
   [`${APP_ROUTES.projects}/:id`, "project"],
-  ["/workbench/execution-runs/:id", "task"],
+  ["/chat/execution-runs/:id", "task"],
   ["/vulnerabilities/:id", "case"],
   ["/reports/:id", "task"],
 ];

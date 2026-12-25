@@ -5,7 +5,7 @@ import {
   getWorkTimeline,
   type WorkSnapshot,
   type WorkTimeline,
-} from "../api/workbench";
+} from "../api/chat";
 
 function isCanceledError(error: unknown) {
   return (

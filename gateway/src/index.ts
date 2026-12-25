@@ -6,7 +6,7 @@ const server = createGatewayServer(config);
 
 server.listen(config.port, config.host, () => {
   console.log(
-    `[workbench-gateway] Listening on http://${config.host}:${config.port} -> upstream=${config.upstreamUrl} mode=${config.authMode}`,
+    `[chat-gateway] Listening on http://${config.host}:${config.port} -> upstream=${config.upstreamUrl || "(dynamic)"} mode=${config.authMode}`,
   );
 });
 

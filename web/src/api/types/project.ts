@@ -15,11 +15,8 @@ export interface Project {
   verified_count: number;
   governance?: {
     mode?: string | null;
-    first_pass_runtime_seconds?: number | null;
     continuation_limit: number;
     auto_task_total: number;
-    first_pass_started_count: number;
-    first_pass_pending_count: number;
     breadth_first_waiting_count: number;
     breadth_first_resumed_count: number;
     terminal_hit_task_count: number;

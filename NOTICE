@@ -1,4 +1,4 @@
-PenAI Workbench
+PenAI Chat
 Copyright (C) 2026 PenAI
 
 This repository is licensed under the GNU Affero General Public License v3.0
@@ -6,10 +6,10 @@ only (AGPL-3.0-only). See the LICENSE file for the complete license text.
 
 Scope Clarification:
 1. The AGPL-3.0-only license applies solely to the source code and assets
-   distributed in this PenAI Workbench repository (the Web SPA and the
+   distributed in this PenAI Chat repository (the Web SPA and the
    stateless BFF Gateway).
 2. The closed-source PenAI Core backend, management console, and automated
    security testing engines are separate proprietary software communicated
-   with solely over the documented HTTP/SSE protocol (spec/workbench-api-v1.openapi.json)
+   with solely over the documented HTTP/SSE protocol (spec/chat-api-v1.openapi.json)
    and are NOT included in or covered by this repository's license.
 3. No trademark rights in "PenAI" or related logos are granted by this license.

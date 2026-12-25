@@ -174,14 +174,14 @@ export function resolveNotificationTarget(item: NotificationItem): string {
     const search = new URLSearchParams(queryIndex >= 0 ? item.detail_url.slice(queryIndex + 1) : "");
     const convId = search.get("conversation");
     if (convId && Number(convId) > 0) {
-      return `/workbench/conversations/${convId}`;
+      return `/chat/conversations/${convId}`;
     }
   }
   if (item.work_id && item.project_id) {
     return `${APP_ROUTES.projects}/${item.project_id}?tab=works&work_id=${item.work_id}`;
   }
   if (item.task_id) {
-    return `/workbench/execution-runs/${item.task_id}`;
+    return `/chat/execution-runs/${item.task_id}`;
   }
   if (item.project_id) {
     return `${APP_ROUTES.projects}/${item.project_id}`;
@@ -189,7 +189,7 @@ export function resolveNotificationTarget(item: NotificationItem): string {
   if (item.detail_url.startsWith("/")) {
     return item.detail_url;
   }
-  return APP_ROUTES.workbench;
+  return APP_ROUTES.chat;
 }
 
 export default function NotificationCenter({ isConsole: _isConsole = false }: { isConsole?: boolean }) {

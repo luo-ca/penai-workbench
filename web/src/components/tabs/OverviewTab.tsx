@@ -16,14 +16,14 @@ export default function OverviewTab({ task }: { task: Task }) {
           <p className="whitespace-pre-wrap break-words text-sm leading-7 text-ink">{task.goal || "未填写执行目标"}</p>
         </section>
         <Row
-          label="运行模式"
+          label="执行策略"
           value={
-            task.operation_mode === "QUICK_FOOTHOLD"
-              ? "快速打点模式"
-              : "标准模式"
+            task.stop_at_control
+              ? "先突破·点到为止"
+              : "常规深挖"
           }
         />
-        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 text-[13px]"><span className="text-ink-3">状态</span><span><StatusPill status={task.status} /></span></div>
+        <div className="grid grid-cols-[96px_minmax(0,1fr)] items-center gap-4 text-[13px]"><span className="text-ink-3">状态</span><span><StatusPill status={task.status} stopReason={task.stop_reason} /></span></div>
         <Row label="归属用户" value={task.owner_username ?? "— (CLI 创建)"} />
         <Row label="优先级" value={String(task.priority)} />
         <Row label="最大运行时长" value={task.max_runtime > 0 ? `${task.max_runtime} 秒` : "不限时"} />

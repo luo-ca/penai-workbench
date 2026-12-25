@@ -1,4 +1,4 @@
-name: Workbench CI
+name: PenAI Chat CI
 
 on:
   push:
@@ -28,4 +28,4 @@ jobs:
         run: npm run build
 
       - name: Build Docker image
-        run: docker build -t penai-workbench:ci .
+        run: docker build -t penai-chat:ci .

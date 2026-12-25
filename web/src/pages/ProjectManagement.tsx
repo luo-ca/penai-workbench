@@ -1,13 +1,13 @@
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { getBootstrap } from "../api/workbench";
+import { getBootstrap } from "../api/chat";
 import { apiErrorMessage } from "../api/errors";
-import { useWorkbenchShell } from "../shell/WorkbenchShell";
+import { useChatShell } from "../shell/ChatShell";
 import { useAuth } from "../hooks/useAuth";
 import { Button, Spinner } from "../ui";
 import { projectBasePath } from "../utils/projectNavigation";
-import ProjectHub from "../components/workbench/ProjectHub";
-import "../workbench.css";
+import ProjectHub from "../components/chat/ProjectHub";
+import "../chat.css";
 import "../project-management.css";
 
 export default function ProjectManagement() {
@@ -15,7 +15,7 @@ export default function ProjectManagement() {
   const { user } = useAuth();
   const nav = useNavigate();
   const base = projectBasePath(useLocation().pathname);
-  const shell = useWorkbenchShell();
+  const shell = useChatShell();
   const bootstrap = useQuery({ queryKey: ["project-bootstrap", user?.id], queryFn: getBootstrap, refetchInterval: shell ? false : 15000, enabled: !shell });
   const data = shell?.bootstrap || bootstrap.data;
   const numericId = id === undefined ? undefined : Number(id);
@@ -25,6 +25,6 @@ export default function ProjectManagement() {
     {!shell && bootstrap.isPending && <div className="wb-loading" role="status"><Spinner />正在读取项目管理…</div>}
     {data && <ProjectHub bootstrap={data} projectId={numericId}
       onRefresh={() => { if (shell) shell.refresh(); else void bootstrap.refetch(); }}
-      onWork={(projectId, goal) => nav("/workbench", { state: { projectId, goal, draftKey: crypto.randomUUID() } })} />}
+      onWork={(projectId, goal) => nav("/chat", { state: { projectId, goal, draftKey: crypto.randomUUID() } })} />}
   </div>;
 }

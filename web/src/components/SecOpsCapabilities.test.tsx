@@ -7,7 +7,6 @@ import api from "../api/client";
 import type { Vulnerability } from "../api/types";
 import CaseLifecycleCard from "./CaseLifecycleCard";
 import HumanInterventionPanel from "./HumanInterventionPanel";
-import SrcKickstartModal from "./SrcKickstartModal";
 import VulnerabilitySlaBanner from "./VulnerabilitySlaBanner";
 import MobileApprovals from "./mobile/MobileApprovals";
 import TrafficTab from "./tabs/TrafficTab";
@@ -102,45 +101,6 @@ describe("SecOps 新增前端能力组件测试", () => {
       }),
     );
     expect(await screen.findByText(/已闭合为 VERIFIED_FIXED/)).toBeInTheDocument();
-  });
-
-  it("TrafficTab 支持导入 HAR 并展示零发包被动剖析线索", async () => {
-    vi.mocked(api.get).mockResolvedValue({
-      data: { items: [], total: 0, page: 1, page_size: 20 },
-    });
-    vi.mocked(api.post).mockResolvedValue({
-      data: {
-        imported: 1,
-        traffic_ids: [901],
-        passive_findings: [
-          {
-            rule_id: "PASSIVE_CORS_WILDCARD_WITH_CREDENTIALS",
-            title: "CORS 配置缺陷（Allow-Origin: * 且允许凭证）",
-            severity: "HIGH",
-            url: "https://app.example.com/api/me",
-            evidence: "ACAO=*; ACAC=true",
-          },
-        ],
-      },
-    });
-
-    wrap(<TrafficTab taskId={7} />);
-    fireEvent.click(await screen.findByRole("button", { name: /导入 HAR \/ Burp/i }));
-    fireEvent.change(screen.getByLabelText("HAR 或 Burp XML 报文正文"), {
-      target: { value: '{"log":{"version":"1.2","entries":[]}}' },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /确认导入并运行被动扫描/i }));
-
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith("/api/tasks/7/traffic/import", {
-        format: "har",
-        payload: '{"log":{"version":"1.2","entries":[]}}',
-        run_passive_scan: true,
-      }),
-    );
-    expect(await screen.findByTestId("passive-traffic-findings")).toHaveTextContent(
-      "CORS 配置缺陷",
-    );
   });
 
   it("TrafficTab 在同一个 TCP 列表展示内外网连接", async () => {
@@ -311,53 +271,6 @@ describe("SecOps 新增前端能力组件测试", () => {
     await waitFor(() => expect(api.get).toHaveBeenCalled());
     expect(view.container.querySelector("[data-testid='vuln-sla-alerts-list']")).toBeNull();
     expect(screen.queryByText("SLA 整改预警与防回归状态")).toBeNull();
-  });
-
-  it("SrcKickstartModal 填写范围、角色凭据与停损阈值后发起一键开局", async () => {
-    const onCompleted = vi.fn();
-    const onOpenChange = vi.fn();
-    vi.mocked(api.post).mockResolvedValue({
-      data: {
-        project_id: 99,
-        project_name: "Acme Kickstart",
-        scope_policy_id: 1,
-        credential_ids: [10],
-        monitor_schedule_id: 2,
-        task_id: 3,
-        imported_traffic_count: 0,
-        passive_findings_count: 0,
-        quick_foothold_run_id: null,
-      },
-    });
-
-    wrap(
-      <SrcKickstartModal
-        open={true}
-        onOpenChange={onOpenChange}
-        onCompleted={onCompleted}
-      />,
-    );
-
-    fireEvent.change(screen.getByLabelText("SRC 项目名称"), {
-      target: { value: "Acme Kickstart" },
-    });
-    fireEvent.change(screen.getByLabelText("授权资产范围"), {
-      target: { value: "*.acme.example\nhttps://app.acme.example" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: /一键启动闭环/i }));
-
-    await waitFor(() =>
-      expect(api.post).toHaveBeenCalledWith(
-        "/api/src-operations/kickstart",
-        expect.objectContaining({
-          project_name: "Acme Kickstart",
-          allowed_targets: ["*.acme.example", "https://app.acme.example"],
-          enable_monitor: true,
-        }),
-      ),
-    );
-    expect(onCompleted).toHaveBeenCalledTimes(1);
-    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
   it("MobileApprovals 支持 kind=human 打开移动端人工协助处置面板", async () => {

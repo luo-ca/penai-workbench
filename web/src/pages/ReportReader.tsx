@@ -16,9 +16,9 @@ export default function ReportReader() {
   const isValidTaskId = Number.isSafeInteger(taskId) && taskId > 0;
   const auth = useAuth();
   const isEmployee = Boolean(auth?.user && auth.user.role !== "admin");
-  const backTarget = !isEmployee ? "/report-exports" : "/workbench/results";
+  const backTarget = !isEmployee ? "/report-exports" : "/chat/results";
   const backLabel = !isEmployee ? "返回报告中心" : "返回成果列表";
-  const taskTarget = !isEmployee ? `/tasks/${taskId}` : `/workbench/execution-runs/${taskId}`;
+  const taskTarget = !isEmployee ? `/tasks/${taskId}` : `/chat/execution-runs/${taskId}`;
 
   const evidenceAccess = useMemo(
     () => ({

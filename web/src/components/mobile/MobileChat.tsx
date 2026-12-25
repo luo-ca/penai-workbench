@@ -9,16 +9,16 @@ import {
   newConversation,
   sendWorkMessage,
   type WorkAction,
-} from "../../api/workbench";
+} from "../../api/chat";
 import {
   loadOlderMessages,
   refreshConversation,
-  useWorkbenchConversation,
-} from "../../context/WorkbenchStore";
+  useChatConversation,
+} from "../../context/ChatStore";
 import { Button, ErrorState, Field, Modal, Pager, SimpleSelect, Textarea, useOptionalConfirm } from "../../ui";
 import { resolveConversationProject } from "../../utils/projectNavigation";
 import CopilotMarkdown from "../copilot/CopilotMarkdown";
-import ProjectLink from "../workbench/ProjectLink";
+import ProjectLink from "../chat/ProjectLink";
 
 export default function MobileChat({
   conversationId,
@@ -65,7 +65,7 @@ export default function MobileChat({
     queryKey: ["mobile-bootstrap"],
     queryFn: getBootstrap,
   });
-  const state = useWorkbenchConversation(conversationId);
+  const state = useChatConversation(conversationId);
 
   useLayoutEffect(() => {
     const msgLen = state.data?.messages.length ?? 0;

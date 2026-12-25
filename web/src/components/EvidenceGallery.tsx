@@ -4,6 +4,7 @@ import api from "../api/client";
 import { apiFileErrorMessage } from "../api/errors";
 import type { ReportScreenshot } from "../api/types";
 import { Button, Modal, Skeleton, StatusPill } from "../ui";
+import { fmtTime } from "../ui/format";
 import { EvidenceAccessContext } from "./EvidenceAccessContext";
 import EvidenceAddress from "./EvidenceAddress";
 import ReportEvidenceImage from "./ReportEvidenceImage";
@@ -417,7 +418,7 @@ export default function EvidenceGallery({
                 {shot.created_at && (
                   <div>
                     <dt>捕获时间</dt>
-                    <dd>{new Date(shot.created_at).toLocaleString()}</dd>
+                    <dd>{fmtTime(shot.created_at)}</dd>
                   </div>
                 )}
                 {shot.page_url && (

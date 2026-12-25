@@ -56,7 +56,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!error) return this.props.children;
 
     const chunkError = isChunkLoadError(error);
-    const homeHref = this.props.homeHref ?? "/workbench";
+    const homeHref = this.props.homeHref ?? "/chat";
     const homeLabel = this.props.homeLabel ?? "返回首页";
 
     return (

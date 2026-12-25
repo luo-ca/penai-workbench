@@ -1,5 +1,5 @@
 import type { ResultView } from "../api/results";
-import type { WorkDecision } from "../api/workbench";
+import type { WorkDecision } from "../api/chat";
 
 /** Reuse the server's resolved query; otherwise follow the conversation's project boundary. */
 export function conversationResults(

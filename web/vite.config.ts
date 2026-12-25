@@ -4,11 +4,11 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 
-// 构建产物输出到独立工作台 BFF 网关的 ../gateway/public 目录，由网关同源托管。
-// 开发期将 /api 与 /wb-auth 代理到本地 BFF 网关（默认 http://127.0.0.1:3000）。
+// 构建产物输出到独立 PenAI Chat BFF 网关的 ../gateway/public 目录，由网关同源托管。
+// 开发期将 /api 与 /chat-auth 代理到本地 BFF 网关（默认 http://127.0.0.1:3000）。
 export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, ".", "WORKBENCH_DEV_");
-  const gatewayUrl = env.WORKBENCH_DEV_GATEWAY_URL || "http://127.0.0.1:3000";
+  const env = loadEnv(mode, ".", "CHAT_DEV_");
+  const gatewayUrl = env.CHAT_DEV_GATEWAY_URL || "http://127.0.0.1:3000";
   return {
     plugins: [react(), tailwindcss()],
     resolve: {
@@ -21,7 +21,7 @@ export default defineConfig(({ mode }) => {
           target: gatewayUrl,
           changeOrigin: true,
         },
-        "/wb-auth": {
+        "/chat-auth": {
           target: gatewayUrl,
           changeOrigin: true,
         },

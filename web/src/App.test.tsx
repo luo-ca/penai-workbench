@@ -6,6 +6,8 @@ import type { User } from "./api/types";
 const auth = vi.hoisted(() => ({
   user: null as User | null,
   authMode: "multi_user" as const,
+  upstreamConfigured: true,
+  upstreamUrl: null as string | null,
   tokenInfo: null,
   loading: false,
   connectWithToken: vi.fn(),
@@ -16,8 +18,8 @@ vi.mock("./hooks/useAuth", () => ({
   useAuth: () => auth,
 }));
 vi.mock("./components/ConfigurationReview", () => ({ default: () => null }));
-vi.mock("./shell/WorkbenchShell", () => ({ default: () => <Outlet /> }));
-vi.mock("./pages/Workbench", () => ({ default: () => <h1>员工工作台</h1> }));
+vi.mock("./shell/ChatShell", () => ({ default: () => <Outlet /> }));
+vi.mock("./pages/Chat", () => ({ default: () => <h1>员工工作台</h1> }));
 vi.mock("./pages/ProjectManagement", () => ({ default: () => <h1>统一项目管理</h1> }));
 vi.mock("./pages/TaskDetail", () => ({
   default: ({ readOnly }: { readOnly?: boolean }) => (
@@ -61,7 +63,7 @@ afterEach(cleanup);
 
 it("redirects unauthenticated users from site root to the token connect page", async () => {
   mount("/");
-  expect(await screen.findByRole("heading", { name: "连接你的工作台" })).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "连接 PenAI Chat" })).toBeVisible();
   expect(screen.getByLabelText("当前地址")).toHaveTextContent("/connect");
 });
 
@@ -71,14 +73,14 @@ it("submits token on connect page and enters the workbench", async () => {
     return employee;
   });
   mount("/connect");
-  await screen.findByRole("heading", { name: "连接你的工作台" });
-  fireEvent.change(screen.getByLabelText(/工作台访问令牌/), {
-    target: { value: "pai_wb_demo_secret" },
+  await screen.findByRole("heading", { name: "连接 PenAI Chat" });
+  fireEvent.change(screen.getByLabelText(/访问令牌/), {
+    target: { value: "pai_chat_demo_secret" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "连接工作台" }));
-  await waitFor(() => expect(auth.connectWithToken).toHaveBeenCalledWith("pai_wb_demo_secret"));
+  fireEvent.click(screen.getByRole("button", { name: "连接 PenAI Chat" }));
+  await waitFor(() => expect(auth.connectWithToken).toHaveBeenCalledWith("pai_chat_demo_secret", undefined));
   expect(await screen.findByRole("heading", { name: "员工工作台" })).toBeVisible();
-  expect(screen.getByLabelText("当前地址")).toHaveTextContent("/workbench");
+  expect(screen.getByLabelText("当前地址")).toHaveTextContent("/chat");
 });
 
 it("opens project management, read-only execution details, skills, mcp and reports inside workbench", async () => {
@@ -87,7 +89,7 @@ it("opens project management, read-only execution details, skills, mcp and repor
   expect(await screen.findByRole("heading", { name: "统一项目管理" })).toBeVisible();
   cleanup();
 
-  mount("/workbench/execution-runs/9");
+  mount("/chat/execution-runs/9");
   expect(await screen.findByRole("heading", { name: "只读执行详情 #9" })).toBeVisible();
   cleanup();
 
@@ -95,11 +97,11 @@ it("opens project management, read-only execution details, skills, mcp and repor
   expect(await screen.findByRole("heading", { name: "报告详情 #12" })).toBeVisible();
   cleanup();
 
-  mount("/workbench/skills");
+  mount("/chat/skills");
   expect(await screen.findByRole("heading", { name: "Skill 库" })).toBeVisible();
   cleanup();
 
-  mount("/workbench/mcp");
+  mount("/chat/mcp");
   expect(await screen.findByRole("heading", { name: "MCP 服务" })).toBeVisible();
 });
 

@@ -16,22 +16,42 @@ export function fmtCompact(n?: number): string {
   return n.toLocaleString();
 }
 
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Shanghai";
+  } catch {
+    return "Asia/Shanghai";
+  }
+}
+
+/**
+ * 统一解析服务端时间字符串：
+ * 若已含时区后缀（Z / +08:00 / -0500）直接解析；无时区后缀则按约定 naive UTC 补 "Z"，
+ * 避免 `+08:00` 再拼接 `Z` 变成 `Invalid Date`。
+ */
+export function parseServerTime(s?: string | null): Date | null {
+  if (!s) return null;
+  const trimmed = String(s).trim();
+  if (!trimmed) return null;
+  const hasTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(trimmed);
+  const d = new Date(hasTz ? trimmed : `${trimmed}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 export function fmtTime(s?: string | null): string {
   if (!s) return "-";
-  const d = new Date(s.endsWith("Z") ? s : s + "Z");
+  const d = parseServerTime(s);
+  if (!d) return String(s);
   return d.toLocaleString("zh-CN", { hour12: false });
 }
 
 export function fmtShortTime(s?: string | null): string {
   if (!s) return "—";
-  try {
-    const d = new Date(s.endsWith("Z") ? s : s + "Z");
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    const h = String(d.getHours()).padStart(2, "0");
-    const min = String(d.getMinutes()).padStart(2, "0");
-    return `${m}-${day} ${h}:${min}`;
-  } catch {
-    return s || "—";
-  }
+  const d = parseServerTime(s);
+  if (!d) return s || "—";
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  const h = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${m}-${day} ${h}:${min}`;
 }

@@ -1,13 +1,14 @@
 import crypto from "node:crypto";
 import path from "node:path";
 
-export type WorkbenchAuthMode = "multi_user" | "single_token";
+export type ChatAuthMode = "multi_user" | "single_token";
 
 export interface GatewayConfig {
   host: string;
   port: number;
   upstreamUrl: string;
-  authMode: WorkbenchAuthMode;
+  allowedUpstreams?: string[];
+  authMode: ChatAuthMode;
   userToken: string;
   sessionSecret: string;
   cookieSecure: boolean;
@@ -15,53 +16,65 @@ export interface GatewayConfig {
   trustedProxies?: string[];
 }
 
-export function normalizeUpstreamUrl(raw: string): string {
+export function normalizeUpstreamUrl(raw: string, fieldName = "PENAI_UPSTREAM_URL"): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
   if (!trimmed) {
-    throw new Error("PENAI_UPSTREAM_URL is required");
+    throw new Error(`${fieldName} is required`);
   }
   const parsed = new URL(trimmed);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error("PENAI_UPSTREAM_URL must use http or https protocol");
+    throw new Error(`${fieldName} must use http or https protocol`);
   }
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("PENAI_UPSTREAM_URL must not contain credentials, query, or hash");
+    throw new Error(`${fieldName} must not contain credentials, query, or hash`);
   }
   if (parsed.pathname && parsed.pathname !== "/") {
-    throw new Error("PENAI_UPSTREAM_URL must be an origin without path");
+    throw new Error(`${fieldName} must be an origin without path`);
   }
   return parsed.origin;
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig {
-  const host = (env.WORKBENCH_HOST || "0.0.0.0").trim();
-  const port = Number(env.WORKBENCH_PORT || "3000");
+  const host = (env.CHAT_HOST || "0.0.0.0").trim();
+  const port = Number(env.CHAT_PORT || "3000");
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
-    throw new Error(`Invalid WORKBENCH_PORT: ${env.WORKBENCH_PORT}`);
+    throw new Error(`Invalid CHAT_PORT: ${env.CHAT_PORT}`);
   }
 
-  const upstreamUrl = normalizeUpstreamUrl(env.PENAI_UPSTREAM_URL || "http://127.0.0.1:8000");
-
-  const rawMode = (env.WORKBENCH_AUTH_MODE || "multi_user").trim();
+  const rawMode = (env.CHAT_AUTH_MODE || "multi_user").trim();
   if (rawMode !== "multi_user" && rawMode !== "single_token") {
-    throw new Error(`WORKBENCH_AUTH_MODE must be 'multi_user' or 'single_token', got: ${rawMode}`);
+    throw new Error(`CHAT_AUTH_MODE must be 'multi_user' or 'single_token', got: ${rawMode}`);
   }
-  const authMode: WorkbenchAuthMode = rawMode;
+  const authMode: ChatAuthMode = rawMode;
+
+  const rawUpstream = (env.PENAI_UPSTREAM_URL ?? "").trim();
+  const upstreamUrl =
+    authMode === "single_token"
+      ? normalizeUpstreamUrl(rawUpstream || "http://127.0.0.1:8000")
+      : rawUpstream
+        ? normalizeUpstreamUrl(rawUpstream)
+        : "";
+
+  const allowedUpstreams = String(env.CHAT_ALLOWED_UPSTREAMS || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => normalizeUpstreamUrl(item, "CHAT_ALLOWED_UPSTREAMS"));
 
   const userToken = (env.PENAI_USER_TOKEN || "").trim();
   if (authMode === "single_token" && !userToken) {
-    throw new Error("PENAI_USER_TOKEN is required when WORKBENCH_AUTH_MODE=single_token");
+    throw new Error("PENAI_USER_TOKEN is required when CHAT_AUTH_MODE=single_token");
   }
 
-  let sessionSecret = (env.WORKBENCH_SESSION_SECRET || "").trim();
+  let sessionSecret = (env.CHAT_SESSION_SECRET || "").trim();
   if (!sessionSecret) {
     sessionSecret = crypto.randomBytes(32).toString("hex");
     console.warn(
-      "[workbench-gateway] WORKBENCH_SESSION_SECRET is not set; generated an ephemeral secret (sessions will reset on restart).",
+      "[chat-gateway] CHAT_SESSION_SECRET is not set; generated an ephemeral secret (sessions will reset on restart).",
     );
   }
 
-  const cookieSecureEnv = (env.WORKBENCH_COOKIE_SECURE || "").trim().toLowerCase();
+  const cookieSecureEnv = (env.CHAT_COOKIE_SECURE || "").trim().toLowerCase();
   const cookieSecure =
     cookieSecureEnv === "true"
       ? true
@@ -70,17 +83,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
         : false;
 
   const staticDir = path.resolve(
-    env.WORKBENCH_STATIC_DIR || path.resolve(import.meta.dirname, "../public"),
+    env.CHAT_STATIC_DIR || path.resolve(import.meta.dirname, "../public"),
   );
 
-  const trustedProxies = String(env.WORKBENCH_TRUSTED_PROXIES || "")
+  const trustedProxies = String(env.CHAT_TRUSTED_PROXIES || "")
     .split(",")
     .map((item) => item.trim())
     .filter(Boolean);
 
   if (!cookieSecure && !["127.0.0.1", "localhost", "::1"].includes(host)) {
     console.warn(
-      "[workbench-gateway] WORKBENCH_COOKIE_SECURE=false on a non-loopback host; enable HTTPS and set WORKBENCH_COOKIE_SECURE=true in production.",
+      "[chat-gateway] CHAT_COOKIE_SECURE=false on a non-loopback host; enable HTTPS and set CHAT_COOKIE_SECURE=true in production.",
     );
   }
 
@@ -88,6 +101,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     host,
     port,
     upstreamUrl,
+    allowedUpstreams,
     authMode,
     userToken,
     sessionSecret,

@@ -11,10 +11,21 @@ import { DetailField, DetailText, ExpandableRecord, RecordHeading, RecordState }
 
 const PAGE_SIZE = 12;
 
+function displayAgentStatus(agent: AgentRec): string {
+  return String(agent.closure_kind || "").toUpperCase() === "HANDED_OFF"
+    ? "HANDED_OFF"
+    : agent.status;
+}
+
 function recoveryText(agent: AgentRec): string | null {
   if (!agent.recovery_source) return null;
   if (agent.recovered_by_agent_id) {
-    const source = agent.recovery_source === "same_intent" ? "同一意图" : "同一驻留节点";
+    const source =
+      agent.recovery_source === "same_intent"
+        ? "同一意图"
+        : agent.recovery_source === "handoff_lineage"
+          ? "交接后继意图"
+          : "同一驻留节点";
     return `${source}已由 Agent #${agent.recovered_by_agent_id} 接续完成`;
   }
   if (agent.recovery_source === "task_terminal") return "任务已达成；该失败为历史班次记录";
@@ -30,11 +41,11 @@ export default function AgentsTab({ taskId, search = "", searchControl, terminal
     refetchInterval: terminal ? false : 4000,
   });
   useEffect(() => { setPage(1); }, [taskId, search, status]);
-  const statuses = [...new Set((data ?? []).map((agent) => agent.status))];
+  const statuses = [...new Set((data ?? []).map((agent) => displayAgentStatus(agent)))];
   const filtered = useMemo(() => {
     const q = search.toLowerCase();
-    return (data ?? []).filter((agent) => (!status || agent.status === status) && (!q ||
-      [agent.id, agent.agent_type, agent.status, agent.result_summary, agent.error_message, agent.intent_id]
+    return (data ?? []).filter((agent) => (!status || displayAgentStatus(agent) === status) && (!q ||
+      [agent.id, agent.agent_type, agent.status, agent.closure_kind, agent.result_summary, agent.error_message, agent.intent_id]
         .some((value) => String(value ?? "").toLowerCase().includes(q))));
   }, [data, search, status]);
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -46,7 +57,7 @@ export default function AgentsTab({ taskId, search = "", searchControl, terminal
     <div className="execution-record-toolbar">
       <div className="flex flex-wrap gap-1.5" aria-label="Agent 状态筛选">
         {["", ...statuses].map((value) => <button type="button" key={value} aria-pressed={status === value} onClick={() => setStatus(value)} className="execution-filter">
-          {value ? statusLabel(value) : "全部"}<span className="ml-2 tabular-nums opacity-70">{(data ?? []).filter((agent) => !value || agent.status === value).length}</span>
+          {value ? statusLabel(value) : "全部"}<span className="ml-2 tabular-nums opacity-70">{(data ?? []).filter((agent) => !value || displayAgentStatus(agent) === value).length}</span>
         </button>)}
       </div>
       <span className="text-xs text-ink-3">{terminal ? "任务已结束" : "每 4 秒更新"}</span>
@@ -64,7 +75,7 @@ export default function AgentsTab({ taskId, search = "", searchControl, terminal
         <div className="execution-agent-row">
           <div className="min-w-0">
             <div className="flex items-center gap-2"><Bot className="size-4 shrink-0 text-accent" /><h3 className="break-words text-sm font-semibold text-ink">{agent.agent_type}</h3><span className="text-xs text-ink-3">#{agent.id}</span></div>
-            <div className="mt-2"><StatusPill status={agent.status} /></div>
+            <div className="mt-2"><StatusPill status={displayAgentStatus(agent)} /></div>
           </div>
           <div className="min-w-0">
             <p className={`line-clamp-3 whitespace-pre-wrap break-words text-sm leading-6 ${agent.error_message && !agent.result_summary ? "text-danger" : "text-ink-2"}`}>{agent.result_summary || agent.error_message || "尚无执行结果"}</p>

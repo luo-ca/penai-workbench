@@ -1,8 +1,8 @@
 {
-  "name": "penai-workbench",
+  "name": "penai-chat",
   "private": true,
   "version": "1.0.0",
-  "description": "PenAI Standalone Workbench (BFF Gateway + Web SPA)",
+  "description": "PenAI Standalone Chat (BFF Gateway + Web SPA)",
   "license": "AGPL-3.0-only",
   "workspaces": [
     "gateway",

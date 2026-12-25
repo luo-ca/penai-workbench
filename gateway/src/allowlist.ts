@@ -1,7 +1,7 @@
 /**
- * Strict workbench API path allowlist.
+ * Strict PenAI Chat API path allowlist.
  *
- * Only routes required by the standalone workbench protocol are forwarded to upstream.
+ * Only routes required by the standalone PenAI Chat protocol are forwarded to upstream.
  * All admin-only / platform-management / authentication routes are rejected at the gateway layer.
  */
 
@@ -29,7 +29,7 @@ const DENIED_PREFIXES = [
 ];
 
 const ALLOWED_PREFIXES = [
-  "/api/workbench/v1",
+  "/api/chat/v1",
   "/api/copilot",
   "/api/operation-approvals",
   "/api/interventions",
@@ -53,7 +53,7 @@ function matchesPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
-export function isAllowedWorkbenchApiPath(rawPathname: string): boolean {
+export function isAllowedChatApiPath(rawPathname: string): boolean {
   let pathname: string;
   try {
     pathname = decodeURIComponent(rawPathname);

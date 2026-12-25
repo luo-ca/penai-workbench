@@ -1,6 +1,6 @@
 import api from "./client";
 import { notificationsApi, type PendingCounts } from "./notifications";
-import type { WorkRequest } from "./workbench";
+import type { WorkRequest } from "./chat";
 export type { PendingCounts };
 export interface MobileRequest extends WorkRequest {
   version: string;

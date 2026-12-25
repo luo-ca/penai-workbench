@@ -31,6 +31,15 @@ it("expands agent results inline and distinguishes recovery from failure", async
   expect(screen.queryByRole("region", { name: "Agent #2详情" })).not.toBeInTheDocument();
 });
 
+it("renders HANDED_OFF closure_kind as positive 已交接 badge", async () => {
+  vi.spyOn(api, "get").mockResolvedValue({ data: { items: [
+    { id: 2395, agent_type: "ReconAgent", status: "DONE", closure_kind: "HANDED_OFF", intent_id: 55162, result_summary: "已通过 checkpoint_progress(HANDOFF) 交回调度器" },
+  ] } });
+  render(<AgentsTab taskId={1} />);
+  await screen.findByRole("heading", { name: "ReconAgent" });
+  expect(screen.getAllByText("已交接").length).toBeGreaterThanOrEqual(1);
+});
+
 it("shows intent rationale upfront and filters the queue", async () => {
   vi.spyOn(api, "get").mockResolvedValue({ data: { items: [
     { id: 1, direction: "校验入口", suggested_agent: "执行者 A", status: "pending", priority: 5, reasoning: "来自入口证据", trigger_finding_id: 4 },

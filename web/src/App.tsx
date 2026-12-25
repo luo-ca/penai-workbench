@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ReactNode } from "react";
-import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./hooks/useAuth";
 import { ThemeProvider } from "./ui/theme";
 import { QueryProvider } from "./ui/query";
@@ -7,17 +7,18 @@ import { ConfirmProvider } from "./ui/ConfirmDialog";
 import { TooltipProvider } from "./ui/Tooltip";
 import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ErrorState } from "./ui/ErrorState";
+import { Button } from "./ui/Button";
 import { PenaiToaster } from "./ui/toaster";
 import ConfigurationReview from "./components/ConfigurationReview";
 import { APP_ROUTES } from "./product";
 
 const Connect = lazy(() => import("./pages/Connect"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const Workbench = lazy(() => import("./pages/Workbench"));
+const Chat = lazy(() => import("./pages/Chat"));
 const TaskDetail = lazy(() => import("./pages/TaskDetail"));
 const McpServices = lazy(() => import("./pages/McpServices"));
 const SkillLibraryPage = lazy(() => import("./pages/SkillLibrary"));
-const WorkbenchShell = lazy(() => import("./shell/WorkbenchShell"));
+const ChatShell = lazy(() => import("./shell/ChatShell"));
 const ProjectManagement = lazy(() => import("./pages/ProjectManagement"));
 const ReportReader = lazy(() => import("./pages/ReportReader"));
 const VulnerabilityDetail = lazy(() => import("./pages/VulnerabilityDetail"));
@@ -25,8 +26,9 @@ const MobilePortal = lazy(() => import("./pages/MobilePortal"));
 const OperationApprovals = lazy(() => import("./pages/OperationApprovals"));
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading, authError, retryAuth } = useAuth();
+  const { user, loading, authError, retryAuth, authMode, logout } = useAuth();
   const location = useLocation();
+  const nav = useNavigate();
   if (loading) return <div role="status" className="p-7 text-sm text-ink-3">正在验证连接状态…</div>;
   if (authError && !user) {
     return (
@@ -36,6 +38,21 @@ function RequireAuth({ children }: { children: ReactNode }) {
           error={authError}
           onRetry={retryAuth ? () => void retryAuth() : undefined}
         />
+        {authMode === "multi_user" && (
+          <div className="mt-2 flex justify-center">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                void logout().finally(() => {
+                  nav(APP_ROUTES.connect, { replace: true });
+                });
+              }}
+            >
+              切换服务地址 / 重新连接
+            </Button>
+          </div>
+        )}
       </div>
     );
   }
@@ -55,13 +72,13 @@ function CopilotRedirect() {
   const { conversationId } = useParams();
   return (
     <Navigate
-      to={conversationId ? `/workbench/conversations/${conversationId}` : "/workbench"}
+      to={conversationId ? `/chat/conversations/${conversationId}` : "/chat"}
       replace
     />
   );
 }
 
-function WorkbenchTaskDetail() {
+function ChatTaskDetail() {
   return <TaskDetail readOnly />;
 }
 
@@ -82,17 +99,17 @@ export default function App() {
                   }
                 >
                   <Routes>
-                    <Route path="/" element={<Navigate to={APP_ROUTES.workbench} replace />} />
+                    <Route path="/" element={<Navigate to={APP_ROUTES.chat} replace />} />
                     <Route path="/login" element={<Navigate to={APP_ROUTES.connect} replace />} />
-                    <Route path="/workbench/login" element={<Navigate to={APP_ROUTES.connect} replace />} />
+                    <Route path="/chat/login" element={<Navigate to={APP_ROUTES.connect} replace />} />
                     <Route path={APP_ROUTES.connect} element={<Connect />} />
-                    <Route element={<RequireAuth><WorkbenchShell /></RequireAuth>}>
-                      <Route path="/workbench" element={<Workbench />} />
-                      <Route path="/workbench/results" element={<Workbench />} />
-                      <Route path={APP_ROUTES.workbenchSkills} element={<SkillLibraryPage />} />
-                      <Route path={APP_ROUTES.workbenchMcp} element={<McpServices />} />
-                      <Route path="/workbench/execution-runs/:id" element={<WorkbenchTaskDetail />} />
-                      <Route path="/workbench/conversations/:conversationId" element={<Workbench />} />
+                    <Route element={<RequireAuth><ChatShell /></RequireAuth>}>
+                      <Route path="/chat" element={<Chat />} />
+                      <Route path="/chat/results" element={<Chat />} />
+                      <Route path={APP_ROUTES.chatSkills} element={<SkillLibraryPage />} />
+                      <Route path={APP_ROUTES.chatMcp} element={<McpServices />} />
+                      <Route path="/chat/execution-runs/:id" element={<ChatTaskDetail />} />
+                      <Route path="/chat/conversations/:conversationId" element={<Chat />} />
                       <Route path="/projects/:id" element={<ProjectManagement />} />
                       <Route path="/projects" element={<ProjectManagement />} />
                       <Route path="/operation-approvals" element={<OperationApprovals />} />

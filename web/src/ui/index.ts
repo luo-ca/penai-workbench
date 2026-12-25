@@ -26,7 +26,7 @@ export { ErrorBoundary, type ErrorBoundaryProps } from "./ErrorBoundary";
 
 export { Table, THead, TBody, TR, TH, TD, DataTable, type DataTableColumn, type DataTableProps } from "./Table";
 export { Pager } from "./Pager";
-export { StatusPill, statusLabel, type StatusTone, type StatusPillProps } from "./StatusPill";
+export { StatusPill, statusLabel, resolveTaskStatusMeta, type StatusTone, type StatusPillProps } from "./StatusPill";
 export { Alert, type AlertProps, type AlertTone } from "./Alert";
 export { CopyButton, type CopyButtonProps } from "./CopyButton";
 export { DateTimeInput, type DateTimeInputProps } from "./DateTimeInput";

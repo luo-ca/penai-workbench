@@ -132,3 +132,53 @@
 .result-browser-categories button[aria-pressed=true] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 500; }
 .result-browser-categories button:hover { color: var(--accent); }
 .result-browser-categories button span { font-size: 11px; color: var(--text-3); font-weight: 400; font-variant-numeric: tabular-nums; }
+
+/* 成果列表卡片内的紧凑 Markdown 排版与长内容折叠 */
+.result-list-md-wrap { position: relative; }
+.result-list-md-wrap.is-collapsed { overflow: hidden; }
+.result-list-md-wrap.is-collapsed::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 44px;
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--bg-surface) 92%);
+}
+.result-list-md-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.result-list-md-toggle:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.result-list-markdown {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+.result-list-markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 0.7em 0 0.25em;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text-1);
+}
+.result-list-markdown h1 { font-size: 14px; }
+.result-list-markdown h2 { font-size: 13.5px; }
+.result-list-markdown :is(h3, h4, h5, h6) { font-size: 13px; }
+.result-list-markdown p { margin: 0 0 0.45em; }
+.result-list-markdown :is(ul, ol) { margin: 0.3em 0 0.5em; padding-left: 1.35em; }
+.result-list-markdown li { margin: 0.15em 0; }
+.result-list-markdown li > p { margin: 0.1em 0; }
+.result-list-markdown :not(pre) > code { font-size: 12px; padding: 1px 5px; }
+.result-list-markdown pre { margin: 0.45em 0; padding: 8px 10px; font-size: 12px; }
+.result-list-markdown .ws-code { margin: 0.45em 0; }
+.result-list-markdown .cp-table-wrap { margin: 0.45em 0; }
+.result-list-markdown table { font-size: 12px; }

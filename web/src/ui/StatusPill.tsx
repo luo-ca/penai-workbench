@@ -20,10 +20,16 @@ const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
   IN_PROGRESS: { label: "推演中", tone: "run" },
   RUNNING: { label: "运行中", tone: "run" },
   WAITING: { label: "等待接力", tone: "wait" },
+  YIELDED: { label: "已让位", tone: "wait" },
+  STARVED: { label: "进展停滞", tone: "idle" },
+  BLOCKED: { label: "受阻待接管", tone: "wait" },
+  PARKED: { label: "已挂起让位", tone: "wait" },
+  MONITORING: { label: "战役监控中", tone: "run" },
   RETRYING: { label: "等待恢复", tone: "wait" },
   STALE: { label: "待恢复", tone: "wait" },
   GOAL_REACHED: { label: "目标达成", tone: "ok" },
-  DONE: { label: "目标达成", tone: "ok" },
+  HANDED_OFF: { label: "已交接", tone: "ok" },
+  DONE: { label: "已结束", tone: "ok" },
   EXHAUSTED: { label: "线索穷尽", tone: "idle" },
   TIMEOUT: { label: "超时", tone: "wait" },
   FAILED: { label: "失败", tone: "fail" },
@@ -89,12 +95,31 @@ const STATUS_MAP: Record<string, { label: string; tone: StatusTone }> = {
   DISABLED: { label: "已停用", tone: "idle" },
 };
 
-export function statusLabel(status: string): string {
-  return STATUS_MAP[status]?.label ?? status;
+export function resolveTaskStatusMeta(
+  status?: string,
+  stopReason?: string | null,
+): { label: string; tone: StatusTone } | undefined {
+  if (!status) return undefined;
+  const normalizedReason = String(stopReason ?? "").trim().toUpperCase();
+  if (status === "EXHAUSTED") {
+    if (normalizedReason === "TOKEN_ROI_STOP_LOSS") {
+      return { label: "ROI 止损终止", tone: "wait" };
+    }
+    if (normalizedReason === "TOKEN_BUDGET") {
+      return { label: "预算耗尽", tone: "wait" };
+    }
+    return { label: "线索穷尽", tone: "idle" };
+  }
+  return STATUS_MAP[status];
+}
+
+export function statusLabel(status: string, stopReason?: string | null): string {
+  return resolveTaskStatusMeta(status, stopReason)?.label ?? status;
 }
 
 export interface StatusPillProps {
   status?: string;
+  stopReason?: string | null;
   tone?: StatusTone;
   label?: ReactNode;
   /** 运行态圆点呼吸,默认 run 呼吸 */
@@ -106,6 +131,7 @@ export interface StatusPillProps {
 export const StatusPill = forwardRef<HTMLSpanElement, StatusPillProps>(function StatusPill(
   {
     status,
+    stopReason,
     tone,
     label,
     pulse,
@@ -114,7 +140,7 @@ export const StatusPill = forwardRef<HTMLSpanElement, StatusPillProps>(function 
   },
   ref,
 ) {
-  const mapped = status ? STATUS_MAP[status] : undefined;
+  const mapped = resolveTaskStatusMeta(status, stopReason);
   const resolvedTone = tone ?? mapped?.tone ?? "idle";
   const text = label ?? mapped?.label ?? status ?? "";
   return (

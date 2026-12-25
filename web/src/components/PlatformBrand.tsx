@@ -2,7 +2,7 @@ import { APP_ROUTES, PLATFORM_NAME } from "../product";
 import { cn } from "../ui/cn";
 
 export default function PlatformBrand({
-  href = APP_ROUTES.workbench,
+  href = APP_ROUTES.chat,
   className,
 }: {
   href?: string;

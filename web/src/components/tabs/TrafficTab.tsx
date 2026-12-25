@@ -1,24 +1,18 @@
 import { useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Code, Download, Globe, RefreshCw, Search, ShieldAlert, Upload } from "lucide-react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Code, Download, Globe, RefreshCw, Search } from "lucide-react";
 import {
   fetchTaskTcpConnections,
   fetchTaskTraffic,
   fetchTrafficDetail,
-  importTaskTraffic,
   type HttpTrafficDetailResponse,
   type HttpTrafficItem,
-  type PassiveTrafficFinding,
 } from "../../api/traffic";
 import { apiErrorMessage } from "../../api/errors";
 import {
   Button,
-  Checkbox,
   Drawer,
   ErrorState,
-  Field,
-  Modal,
-  NativeSelect,
   Pager,
   SimpleSelect,
   TBody,
@@ -28,15 +22,12 @@ import {
   TR,
   Table,
   Tabs,
-  Textarea,
-  toast,
 } from "../../ui";
 import { cn } from "../../ui/cn";
 import { fmtTime } from "../../ui";
 import { ActionEntityLink, AssetEntityLink, RouteEntityLink } from "../EntityLinks";
 
 const ALL_OPTION = "__all__";
-const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
 const PREVIEW_CHAR_LIMIT = 16000;
 
 function statusTone(status?: number | null): "ok" | "run" | "wait" | "fail" | "idle" {
@@ -84,7 +75,6 @@ function TruncatedBodyBlock({
 }
 
 function HttpTrafficView({ taskId }: { taskId: number }) {
-  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -98,12 +88,6 @@ function HttpTrafficView({ taskId }: { taskId: number }) {
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedTrafficId, setSelectedTrafficId] = useState<number | null>(null);
-
-  const [importOpen, setImportOpen] = useState(false);
-  const [importFormat, setImportFormat] = useState<"har" | "burp_xml">("har");
-  const [importPayload, setImportPayload] = useState("");
-  const [runPassiveScan, setRunPassiveScan] = useState(true);
-  const [passiveFindings, setPassiveFindings] = useState<PassiveTrafficFinding[]>([]);
 
   const schemeParam = selectedScheme === ALL_OPTION ? undefined : selectedScheme;
   const methodParam = selectedMethod === ALL_OPTION ? undefined : selectedMethod;
@@ -143,35 +127,6 @@ function HttpTrafficView({ taskId }: { taskId: number }) {
     enabled: drawerOpen && selectedTrafficId !== null,
     queryFn: ({ signal }) => fetchTrafficDetail(taskId, selectedTrafficId!, signal),
   });
-
-  const importMutation = useMutation({
-    mutationFn: () =>
-      importTaskTraffic(taskId, {
-        format: importFormat,
-        payload: importPayload.trim(),
-        run_passive_scan: runPassiveScan,
-      }),
-    onSuccess: (res) => {
-      setPassiveFindings(res.passive_findings || []);
-      setImportOpen(false);
-      setImportPayload("");
-      toast.success(
-        `已导入 ${res.imported} 条 HTTP 流量` +
-          (res.passive_findings?.length ? `，被动分析发现 ${res.passive_findings.length} 条线索` : ""),
-      );
-      setPage(1);
-      void queryClient.invalidateQueries({ queryKey: ["task-traffic-http", taskId] });
-    },
-    onError: (cause) => toast.error(apiErrorMessage(cause, "流量导入失败")),
-  });
-
-  const handleImport = () => {
-    if (!importPayload.trim()) {
-      toast.error("请先上传文件或粘贴 HAR / Burp XML 报文");
-      return;
-    }
-    importMutation.mutate();
-  };
 
   const applySearch = () => {
     setAppliedQuery(searchInput.trim());
@@ -267,98 +222,10 @@ function HttpTrafficView({ taskId }: { taskId: number }) {
           <RefreshCw className={listQuery.isFetching ? "size-3.5 animate-spin" : "size-3.5"} />
           刷新
         </Button>
-        <Button size="sm" variant="secondary" onClick={() => setImportOpen(true)}>
-          <Upload className="size-3.5" />
-          导入 HAR / Burp
-        </Button>
         <span className="ml-auto text-[13px] text-ink-3">
           已捕获 HTTP 流量总计: {total} 条
         </span>
       </div>
-
-      {passiveFindings.length > 0 && (
-        <div className="mb-4 rounded-sm border border-warn/40 bg-warn/5 p-3" data-testid="passive-traffic-findings">
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-ink">
-            <ShieldAlert className="size-3.5 text-warn" />
-            被动流量审计发现 {passiveFindings.length} 条潜在风险线索（零发包）
-          </p>
-          <ul className="space-y-1.5 text-xs text-ink-2">
-            {passiveFindings.map((pf, idx) => (
-              <li key={`${pf.rule_id}-${idx}`} className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-elevated px-1.5 py-0.5 font-mono text-[11px] font-semibold">{pf.severity}</span>
-                <span className="font-medium text-ink">{pf.title}</span>
-                <span className="truncate font-mono text-ink-3">{pf.url}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      <Modal
-        open={importOpen}
-        onOpenChange={(open) => {
-          if (!importMutation.isPending) setImportOpen(open);
-        }}
-        title="导入 HAR 1.2 / Burp XML 流量"
-        size="lg"
-        footer={
-          <>
-            <Button variant="ghost" disabled={importMutation.isPending} onClick={() => setImportOpen(false)}>取消</Button>
-            <Button variant="primary" disabled={importMutation.isPending} onClick={handleImport}>
-              {importMutation.isPending ? "导入并审计中…" : "确认导入并运行被动扫描"}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="导入格式">
-              <NativeSelect
-                aria-label="流量导入格式"
-                value={importFormat}
-                onChange={(e) => setImportFormat(e.target.value as "har" | "burp_xml")}
-              >
-                <option value="har">HAR 1.2 (JSON)</option>
-                <option value="burp_xml">Burp Suite XML</option>
-              </NativeSelect>
-            </Field>
-            <Field label="从本地文件选择 (最大 2 MB)">
-              <input
-                type="file"
-                accept=".har,.json,.xml,.txt"
-                className="block w-full text-xs text-ink-2 file:mr-2 file:rounded-sm file:border file:border-line file:bg-canvas file:px-2.5 file:py-1 file:text-xs file:text-ink"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (!file) return;
-                  if (file.size > MAX_IMPORT_BYTES) {
-                    toast.error("导入文件超过 2 MB 上限，请拆分后上传");
-                    e.target.value = "";
-                    return;
-                  }
-                  if (file.name.toLowerCase().endsWith(".xml")) setImportFormat("burp_xml");
-                  else setImportFormat("har");
-                  const reader = new FileReader();
-                  reader.onload = () => setImportPayload(String(reader.result || ""));
-                  reader.readAsText(file);
-                }}
-              />
-            </Field>
-          </div>
-          <Field label="流量正文">
-            <Textarea
-              rows={8}
-              aria-label="HAR 或 Burp XML 报文正文"
-              placeholder="粘贴 HAR 1.2 JSON 或 Burp XML 导出内容..."
-              value={importPayload}
-              onChange={(e) => setImportPayload(e.target.value)}
-            />
-          </Field>
-          <label className="flex items-center gap-2 text-xs text-ink">
-            <Checkbox checked={runPassiveScan} onCheckedChange={(v) => setRunPassiveScan(Boolean(v))} />
-            导入后立即运行零发包被动脆弱性审计（CORS / Cookie / URL Token / 私钥泄露）
-          </label>
-        </div>
-      </Modal>
 
       {listQuery.isError && !listQuery.data ? (
         <ErrorState

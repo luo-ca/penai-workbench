@@ -10,7 +10,7 @@ import { apiErrorMessage } from "../../api/errors";
 import { Button, DateTimeInput, ErrorState, Field, Input, Modal, Textarea } from "../../ui";
 import { fmtTime } from "../../ui/format";
 import HumanInterventionPanel from "../HumanInterventionPanel";
-import { addMonthsIso, localDate, parseUtcDate } from "../workbench/project-forms/BusinessAndScopeFields";
+import { addMonthsIso, localDate, parseUtcDate } from "../chat/project-forms/BusinessAndScopeFields";
 
 type Kind = "operation" | "project" | "human";
 export default function MobileApprovals({

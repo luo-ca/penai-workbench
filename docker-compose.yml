@@ -1,20 +1,21 @@
 services:
-  penai-workbench:
+  penai-chat:
     build:
       context: .
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
-      - PENAI_UPSTREAM_URL=${PENAI_UPSTREAM_URL:?请配置上游 PenAI 核心服务地址，例如 https://core.internal:8000}
-      - WORKBENCH_HOST=0.0.0.0
-      - WORKBENCH_PORT=${WORKBENCH_PORT:-3000}
-      - WORKBENCH_AUTH_MODE=${WORKBENCH_AUTH_MODE:-multi_user}
+      - PENAI_UPSTREAM_URL=${PENAI_UPSTREAM_URL:-}
+      - CHAT_ALLOWED_UPSTREAMS=${CHAT_ALLOWED_UPSTREAMS:-}
+      - CHAT_HOST=0.0.0.0
+      - CHAT_PORT=${CHAT_PORT:-3000}
+      - CHAT_AUTH_MODE=${CHAT_AUTH_MODE:-multi_user}
       - PENAI_USER_TOKEN=${PENAI_USER_TOKEN:-}
-      - WORKBENCH_SESSION_SECRET=${WORKBENCH_SESSION_SECRET:?请配置 32+ 位随机密钥用于加密会话 Cookie}
-      - WORKBENCH_COOKIE_SECURE=${WORKBENCH_COOKIE_SECURE:-false}
-      - WORKBENCH_TRUSTED_PROXIES=${WORKBENCH_TRUSTED_PROXIES:-}
+      - CHAT_SESSION_SECRET=${CHAT_SESSION_SECRET:?请配置 32+ 位随机密钥用于加密会话 Cookie}
+      - CHAT_COOKIE_SECURE=${CHAT_COOKIE_SECURE:-false}
+      - CHAT_TRUSTED_PROXIES=${CHAT_TRUSTED_PROXIES:-}
     ports:
-      - "${WORKBENCH_PUBLISHED_PORT:-3000}:${WORKBENCH_PORT:-3000}"
+      - "${CHAT_PUBLISHED_PORT:-3000}:${CHAT_PORT:-3000}"
     read_only: true
     security_opt:
       - no-new-privileges:true

@@ -31,7 +31,7 @@ export interface Task {
   primary_asset_type?: string | null;
   work_item_kind: string;
   execution_profile?: string | null;
-  operation_mode?: string | null;
+  stop_at_control?: boolean;
   internal_pentest?: boolean;
   parent_type?: string | null;
   parent_ref_id?: number | null;
@@ -40,7 +40,6 @@ export interface Task {
   execution_cycle: number;
   continuation_round: number;
   continuation_limit: number;
-  breadth_first_cohort?: number | null;
   stop_reason?: string | null;
   governance_state?: string | null;
   governance_label?: string | null;
@@ -143,6 +142,7 @@ export interface AgentRec {
   id: number;
   agent_type: string;
   status: string;
+  closure_kind?: string | null;
   intent_id?: number | null;
   recovery_source?: string | null;
   recovered_by_agent_id?: number | null;
@@ -258,7 +258,7 @@ export interface BattleCell {
   goal?: string | null;
   status: string;
   is_running: boolean;
-  operation_mode?: string | null;
+  stop_at_control?: boolean;
   project_id?: number | null;
   project_name?: string | null;
   started_at?: string | null;

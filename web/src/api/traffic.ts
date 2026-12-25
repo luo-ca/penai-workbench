@@ -126,29 +126,3 @@ export async function fetchTaskTcpConnections(
   const res = await api.get<TcpConnectionListResponse>(`/api/tasks/${taskId}/traffic/tcp`, { params, signal });
   return res.data;
 }
-
-export interface PassiveTrafficFinding {
-  rule_id: string;
-  title: string;
-  severity: string;
-  url: string;
-  evidence: string;
-}
-
-export interface TrafficImportResult {
-  imported: number;
-  traffic_ids: number[];
-  passive_findings: PassiveTrafficFinding[];
-}
-
-export async function importTaskTraffic(
-  taskId: number,
-  body: { format: "har" | "burp_xml"; payload: string; run_passive_scan?: boolean }
-): Promise<TrafficImportResult> {
-  const res = await api.post<TrafficImportResult>(`/api/tasks/${taskId}/traffic/import`, {
-    format: body.format,
-    payload: body.payload,
-    run_passive_scan: body.run_passive_scan ?? true,
-  });
-  return res.data;
-}

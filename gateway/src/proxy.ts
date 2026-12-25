@@ -237,7 +237,7 @@ export function forwardApiRequest(
     );
 
     upstreamReq.on("error", (err) => {
-      console.error("[workbench-gateway] Upstream request failed:", err.message);
+      console.error("[chat-gateway] Upstream request failed:", err.message);
       if (!res.headersSent) {
         res.writeHead(502, {
           "content-type": "application/json; charset=utf-8",

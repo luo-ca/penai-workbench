@@ -23,6 +23,7 @@ it("keeps full-task download available for archived, filtered, and cleared logs"
 
   expect(screen.queryByText("已保存日志")).not.toBeInTheDocument();
   const download = screen.getByRole("link", { name: "下载完整日志" });
-  expect(download).toHaveAttribute("href", "/api/tasks/42/logs/download");
+  const href = download.getAttribute("href") ?? "";
+  expect(href).toMatch(/^\/api\/tasks\/42\/logs\/download\?tz=.+/);
   expect(download).toHaveAttribute("download");
 });

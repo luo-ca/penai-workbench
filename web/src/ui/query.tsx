@@ -43,11 +43,11 @@ export function QueryProvider({ children }: { children: ReactNode }) {
   );
   useEffect(() => {
     const reset = () => client.clear();
-    window.addEventListener("workbench:reset", reset);
-    window.addEventListener("workbench:authenticated", reset);
+    window.addEventListener("chat:reset", reset);
+    window.addEventListener("chat:authenticated", reset);
     return () => {
-      window.removeEventListener("workbench:reset", reset);
-      window.removeEventListener("workbench:authenticated", reset);
+      window.removeEventListener("chat:reset", reset);
+      window.removeEventListener("chat:authenticated", reset);
     };
   }, [client]);
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;

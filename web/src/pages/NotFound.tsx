@@ -24,7 +24,7 @@ export default function NotFound() {
             <ArrowLeft className="size-3.5" />
             返回上一页
           </Button>
-          <Button variant="primary" onClick={() => nav(APP_ROUTES.workbench)}>
+          <Button variant="primary" onClick={() => nav(APP_ROUTES.chat)}>
             <Home className="size-3.5" />
             返回工作台
           </Button>

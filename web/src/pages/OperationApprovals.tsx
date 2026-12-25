@@ -30,7 +30,7 @@ import {
 import { fmtTime } from "../ui/format";
 import { useAuth } from "../hooks/useAuth";
 import HumanInterventionPanel from "../components/HumanInterventionPanel";
-import ExecutionRecordLink from "../components/workbench/ExecutionRecordLink";
+import ExecutionRecordLink from "../components/chat/ExecutionRecordLink";
 
 const PAGE_SIZE = 25;
 

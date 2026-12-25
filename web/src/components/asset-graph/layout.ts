@@ -160,17 +160,20 @@ export function estimateNodeHeight(
 
 /** 根节点（立足点）智能候选：优先默认起点与已验证入口，再选纯源头节点。 */
 export function computeRootCandidates(data: AssetGraphData): RootCandidate[] {
+  const hostNodes = data.nodes.filter((n) => n.asset_type !== "CIDR");
+  const validIds = new Set(hostNodes.map((n) => n.id));
   const inDeg = new Map<GraphNodeId, number>();
   const outDeg = new Map<GraphNodeId, number>();
-  data.nodes.forEach((n) => {
+  hostNodes.forEach((n) => {
     inDeg.set(n.id, 0);
     outDeg.set(n.id, 0);
   });
   data.edges.forEach((e) => {
+    if (!validIds.has(e.source) || !validIds.has(e.target)) return;
     inDeg.set(e.target, (inDeg.get(e.target) ?? 0) + 1);
     outDeg.set(e.source, (outDeg.get(e.source) ?? 0) + 1);
   });
-  return data.nodes
+  return hostNodes
     .map((n) => {
       const inCount = inDeg.get(n.id) ?? 0;
       const outCount = outDeg.get(n.id) ?? 0;
@@ -314,7 +317,16 @@ function cidrOverlaps(a: string, b: string): boolean {
 
 function inferPrivateSubnetFromIp(displayValue?: string): string | null {
   if (!displayValue) return null;
-  const parts = displayValue.trim().split(".");
+  const trimmed = displayValue.trim();
+  if (trimmed.includes("/")) {
+    const parsed = parseCidrRange(trimmed);
+    const ipPart = trimmed.split("/")[0];
+    if (parsed && inferPrivateSubnetFromIp(ipPart)) {
+      return trimmed;
+    }
+    return null;
+  }
+  const parts = trimmed.split(".");
   if (parts.length !== 4) return null;
   const nums = parts.map((p) => Number(p));
   if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return null;
@@ -776,22 +788,30 @@ export function computeGraphLayout(params: {
     height,
   } = params;
 
-  const activeTunnelsList = getActiveTunnels(data.tunnels);
+  const nonCidrNodes = data.nodes.filter((n) => n.asset_type !== "CIDR");
+  const nonCidrIds = new Set(nonCidrNodes.map((n) => n.id));
+  const filteredData: AssetGraphData = {
+    ...data,
+    nodes: nonCidrNodes,
+    edges: data.edges.filter((e) => nonCidrIds.has(e.source) && nonCidrIds.has(e.target)),
+  };
+
+  const activeTunnelsList = getActiveTunnels(filteredData.tunnels);
   const inDegMap = new Map<GraphNodeId, number>();
   const outDegMap = new Map<GraphNodeId, number>();
-  data.nodes.forEach((n) => {
+  filteredData.nodes.forEach((n) => {
     inDegMap.set(n.id, 0);
     outDegMap.set(n.id, 0);
   });
-  data.edges.forEach((e) => {
+  filteredData.edges.forEach((e) => {
     inDegMap.set(e.target, (inDegMap.get(e.target) ?? 0) + 1);
     outDegMap.set(e.source, (outDegMap.get(e.source) ?? 0) + 1);
   });
 
-  const { depths, disconnectedIds } = computeNodeDepths({ data, rootId, intentView, maxDepth });
+  const { depths, disconnectedIds } = computeNodeDepths({ data: filteredData, rootId, intentView, maxDepth });
   const visibleIds =
-    maxDepth === Infinity ? new Set(data.nodes.map((n) => n.id)) : new Set(depths.keys());
-  const visibleNodes = data.nodes.filter((n) => visibleIds.has(n.id));
+    maxDepth === Infinity ? new Set(filteredData.nodes.map((n) => n.id)) : new Set(depths.keys());
+  const visibleNodes = filteredData.nodes.filter((n) => visibleIds.has(n.id) && n.asset_type !== "CIDR");
 
   const tunnelsBySource = new Map<GraphNodeId, GraphTunnel[]>();
   activeTunnelsList.forEach((t) => {
@@ -1028,7 +1048,7 @@ export function computeGraphLayout(params: {
 
   const sortedDepths = [...layerGroups.keys()].sort((a, b) => a - b);
   const minDepth = sortedDepths[0] ?? 0;
-  const nodeMap = new Map(data.nodes.map((n) => [n.id, n]));
+  const nodeMap = new Map(filteredData.nodes.map((n) => [n.id, n]));
 
   sortedDepths.forEach((d) => {
     const ids = layerGroups.get(d) ?? [];

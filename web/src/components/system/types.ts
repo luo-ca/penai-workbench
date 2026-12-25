@@ -35,17 +35,6 @@ export interface SystemConfig {
   pheromone_min_weight: number;
   shared_data_dir: string;
   bounty_auto_task_max_runtime: number;
-  quick_foothold_first_pass_runtime_seconds: number;
-  quick_foothold_first_pass_max_iterations: number;
-  quick_foothold_first_pass_token_budget: number;
-  quick_foothold_first_pass_max_agents: number;
-  quick_foothold_first_pass_observation_chars: number;
-  quick_foothold_first_pass_pending_cap: number;
-  quick_foothold_first_pass_hypothesis_cap: number;
-  quick_foothold_promotion_min_score: number;
-  quick_foothold_promotion_fraction: number;
-  quick_foothold_auto_max_continuations: number;
-  quick_foothold_auto_pending_cap: number;
   task_timeout_max_continuations: number;
 }
 

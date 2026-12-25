@@ -4,9 +4,9 @@ import { apiErrorMessage } from "../api/errors";
 import type { User } from "../api/types";
 import { toast } from "../ui/toaster";
 
-export type WorkbenchAuthMode = "multi_user" | "single_token";
+export type ChatAuthMode = "multi_user" | "single_token";
 
-export interface WorkbenchTokenInfo {
+export interface ChatTokenInfo {
   id: number;
   name: string;
   token_prefix: string;
@@ -20,24 +20,28 @@ interface IntrospectResponse {
   auth_method: string;
   audience: string;
   user: User;
-  token: WorkbenchTokenInfo | null;
+  token: ChatTokenInfo | null;
   capabilities: string[];
+  upstream_url?: string | null;
 }
 
 interface GatewayStatusResponse {
-  auth_mode: WorkbenchAuthMode;
+  auth_mode: ChatAuthMode;
   connected: boolean;
   upstream_configured: boolean;
+  upstream_url?: string | null;
 }
 
 interface AuthCtx {
   user: User | null;
-  authMode: WorkbenchAuthMode;
-  tokenInfo: WorkbenchTokenInfo | null;
+  authMode: ChatAuthMode;
+  upstreamConfigured: boolean;
+  upstreamUrl: string | null;
+  tokenInfo: ChatTokenInfo | null;
   loading: boolean;
   authError?: string | null;
   retryAuth?: () => Promise<void>;
-  connectWithToken: (token: string) => Promise<User>;
+  connectWithToken: (token: string, upstreamUrl?: string) => Promise<User>;
   logout: () => Promise<void>;
   setUser: (user: User) => void;
 }
@@ -46,8 +50,10 @@ const Ctx = createContext<AuthCtx>(null!);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [authMode, setAuthMode] = useState<WorkbenchAuthMode>("multi_user");
-  const [tokenInfo, setTokenInfo] = useState<WorkbenchTokenInfo | null>(null);
+  const [authMode, setAuthMode] = useState<ChatAuthMode>("multi_user");
+  const [upstreamConfigured, setUpstreamConfigured] = useState(true);
+  const [upstreamUrl, setUpstreamUrl] = useState<string | null>(null);
+  const [tokenInfo, setTokenInfo] = useState<ChatTokenInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -55,17 +61,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setAuthError(null);
     try {
-      const { data: status } = await api.get<GatewayStatusResponse>("/wb-auth/status");
+      const { data: status } = await api.get<GatewayStatusResponse>("/chat-auth/status");
       if (!isMounted()) return;
       setAuthMode(status.auth_mode);
+      setUpstreamConfigured(status.upstream_configured);
       if (!status.connected) {
         setUser(null);
         setTokenInfo(null);
+        setUpstreamUrl(null);
         return;
       }
-      const { data } = await api.get<IntrospectResponse>("/api/workbench/v1/auth/introspect");
+      setUpstreamUrl(status.upstream_url ?? null);
+      const { data } = await api.get<IntrospectResponse>("/api/chat/v1/auth/introspect");
       if (!isMounted()) return;
-      window.dispatchEvent(new Event("workbench:authenticated"));
+      window.dispatchEvent(new Event("chat:authenticated"));
       setUser(data.user);
       setTokenInfo(data.token);
     } catch (error) {
@@ -73,7 +82,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const status = (error as { response?: { status?: number } })?.response?.status;
       setUser(null);
       setTokenInfo(null);
-      if (status !== 401 && status !== 403) {
+      if (status === 401 || status === 403) {
+        setUpstreamUrl(null);
+      } else {
         setAuthError(apiErrorMessage(error, "无法验证工作台连接状态，请检查网关或上游服务是否可用"));
       }
     } finally {
@@ -91,7 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null;
       });
       setTokenInfo(null);
-      window.dispatchEvent(new Event("workbench:reset"));
+      setUpstreamUrl(null);
+      window.dispatchEvent(new Event("chat:reset"));
     };
     window.addEventListener("auth:expired", expired);
     void probeSession(() => mounted);
@@ -105,25 +117,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await probeSession(() => true);
   }, [probeSession]);
 
-  const connectWithToken = async (token: string) => {
-    const { data } = await api.post<IntrospectResponse>("/wb-auth/connect", {
+  const connectWithToken = async (token: string, targetUpstreamUrl?: string) => {
+    const trimmedUpstream = targetUpstreamUrl?.trim();
+    const payload: { token: string; upstream_url?: string } = {
       token: token.trim(),
-    });
+    };
+    if (trimmedUpstream) {
+      payload.upstream_url = trimmedUpstream;
+    }
+    const { data } = await api.post<IntrospectResponse>("/chat-auth/connect", payload);
     setAuthError(null);
-    window.dispatchEvent(new Event("workbench:authenticated"));
+    window.dispatchEvent(new Event("chat:authenticated"));
     setUser(data.user);
     setTokenInfo(data.token);
+    setUpstreamUrl(data.upstream_url ?? trimmedUpstream ?? null);
     return data.user;
   };
 
   const logout = async () => {
     try {
-      await api.post("/wb-auth/disconnect");
+      await api.post("/chat-auth/disconnect");
     } finally {
       setUser(null);
       setTokenInfo(null);
+      setUpstreamUrl(null);
       setAuthError(null);
-      window.dispatchEvent(new Event("workbench:reset"));
+      window.dispatchEvent(new Event("chat:reset"));
     }
   };
 
@@ -132,6 +151,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         user,
         authMode,
+        upstreamConfigured,
+        upstreamUrl,
         tokenInfo,
         loading,
         authError,

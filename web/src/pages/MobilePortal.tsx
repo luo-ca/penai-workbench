@@ -10,8 +10,8 @@ import { Button, EmptyState, ErrorState, IconButton, Input, Pager, toast, useOpt
 import MobileChat from "../components/mobile/MobileChat";
 import MobileApprovals from "../components/mobile/MobileApprovals";
 import MobileImWorkspace from "../components/mobile/MobileImWorkspace";
-import ResultReader from "../components/workbench/ResultReader";
-import "../workbench.css";
+import ResultReader from "../components/chat/ResultReader";
+import "../chat.css";
 import "../results.css";
 
 export default function MobilePortal() {
@@ -144,7 +144,7 @@ export default function MobilePortal() {
           <p className="mt-1 text-xs text-ink-3">{auth.user?.username}</p>
         </div>
         <div className="flex items-center gap-1.5">
-          <Link to="/workbench" className="mr-1 text-xs font-medium text-accent hover:underline">
+          <Link to="/chat" className="mr-1 text-xs font-medium text-accent hover:underline">
             完整工作台
           </Link>
           <IconButton

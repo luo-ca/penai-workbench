@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { useQuery } from "@tanstack/react-query";
 import { imBotsApi, type ImBot, type SupportedEvent } from "../../api/imBots";
-import { getBootstrap } from "../../api/workbench";
+import { getBootstrap } from "../../api/chat";
 import { apiErrorMessage } from "../../api/errors";
 import { Button, ConfirmButton, Field, Input, Modal, Switch, toast } from "../../ui";
 import { getImBotIcon } from "./ImBotIcons";

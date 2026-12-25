@@ -1,5 +1,5 @@
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
-import type { WorkState } from "../api/workbench";
+import type { WorkState } from "../api/chat";
 import { APP_ROUTES } from "../product";
 
 export function isConsolePath(_pathname: string): boolean {

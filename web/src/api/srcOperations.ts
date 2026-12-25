@@ -93,59 +93,11 @@ export interface SecopsCockpitData {
   secops_kpi: SecopsKpiSummary;
 }
 
-export interface KickstartCredentialPayload {
-  name: string;
-  credential_type: string;
-  role: string;
-  tenant_id?: string;
-  owned_resource_ids?: string[];
-  bearer_token?: string;
-  session_cookie?: string;
-}
-
-export interface SrcKickstartPayload {
-  project_id?: number;
-  project_name?: string;
-  business_owner?: string;
-  description?: string;
-  allowed_targets: string[];
-  denied_targets?: string[];
-  operation_mode?: string;
-  enable_monitor: boolean;
-  monitor_interval_seconds: number;
-  token_stop_loss?: number;
-  token_budget_limit?: number;
-  credentials?: KickstartCredentialPayload[];
-  traffic_import?: {
-    format: "har" | "burp_xml";
-    content: string;
-    run_passive_scan?: boolean;
-  };
-  launch_quick_foothold?: boolean;
-}
-
-export interface SrcKickstartResult {
-  project_id: number;
-  project_name: string;
-  scope_policy_id?: number | null;
-  credential_ids: number[];
-  monitor_schedule_id?: number | null;
-  task_id?: number | null;
-  imported_traffic_count: number;
-  passive_findings_count: number;
-  quick_foothold_run_id?: number | null;
-}
-
 export async function fetchSecopsCockpit(projectId?: number, signal?: AbortSignal): Promise<SecopsCockpitData> {
   const res = await api.get<SecopsCockpitData>("/api/src-operations/cockpit", {
     params: projectId ? { project_id: projectId } : {},
     signal,
   });
-  return res.data;
-}
-
-export async function kickstartSrcOperation(payload: SrcKickstartPayload): Promise<SrcKickstartResult> {
-  const res = await api.post<SrcKickstartResult>("/api/src-operations/kickstart", payload);
   return res.data;
 }
 

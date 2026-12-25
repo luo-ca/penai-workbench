@@ -14,7 +14,7 @@ vi.mock("../../api/imBots", () => ({
     retry: vi.fn(),
   },
 }));
-vi.mock("../../api/workbench", () => ({
+vi.mock("../../api/chat", () => ({
   getBootstrap: vi.fn().mockResolvedValue({ projects: [] }),
 }));
 const base = {

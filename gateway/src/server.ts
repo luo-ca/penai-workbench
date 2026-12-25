@@ -4,13 +4,13 @@ import https from "node:https";
 import path from "node:path";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { isAllowedWorkbenchApiPath } from "./allowlist.js";
-import type { GatewayConfig } from "./config.js";
+import { isAllowedChatApiPath } from "./allowlist.js";
+import { normalizeUpstreamUrl, type GatewayConfig } from "./config.js";
 import { generateCsrfToken, openSession, sealSession, timingSafeEqualText } from "./crypto.js";
 import { extractClientIp, forwardApiRequest } from "./proxy.js";
 
-export const WB_SESSION_COOKIE = "penai_wb_session";
-export const WB_CSRF_COOKIE = "penai_wb_csrf";
+export const CHAT_SESSION_COOKIE = "penai_chat_session";
+export const CHAT_CSRF_COOKIE = "penai_chat_csrf";
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_SECONDS * 1000;
 const CONNECT_LIMIT_WINDOW_MS = 60_000;
@@ -61,7 +61,7 @@ function applySecurityHeaders(res: ServerResponse, pathname: string): void {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
-  if (pathname.startsWith("/api/") || pathname.startsWith("/wb-auth/")) {
+  if (pathname.startsWith("/api/") || pathname.startsWith("/chat-auth/")) {
     res.setHeader("Cache-Control", "no-store");
   }
 }
@@ -100,16 +100,16 @@ function serializeCookie(
   return parts.join("; ");
 }
 
-function buildAuthCookies(token: string, config: GatewayConfig): string[] {
-  const sealed = sealSession({ token, issuedAt: Date.now() }, config.sessionSecret);
+function buildAuthCookies(token: string, upstreamUrl: string, config: GatewayConfig): string[] {
+  const sealed = sealSession({ token, upstreamUrl, issuedAt: Date.now() }, config.sessionSecret);
   const csrf = generateCsrfToken();
   return [
-    serializeCookie(WB_SESSION_COOKIE, sealed, {
+    serializeCookie(CHAT_SESSION_COOKIE, sealed, {
       httpOnly: true,
       secure: config.cookieSecure,
       maxAge: SESSION_MAX_AGE_SECONDS,
     }),
-    serializeCookie(WB_CSRF_COOKIE, csrf, {
+    serializeCookie(CHAT_CSRF_COOKIE, csrf, {
       httpOnly: false,
       secure: config.cookieSecure,
       maxAge: SESSION_MAX_AGE_SECONDS,
@@ -118,7 +118,7 @@ function buildAuthCookies(token: string, config: GatewayConfig): string[] {
 }
 
 function buildCsrfOnlyCookie(config: GatewayConfig): string {
-  return serializeCookie(WB_CSRF_COOKIE, generateCsrfToken(), {
+  return serializeCookie(CHAT_CSRF_COOKIE, generateCsrfToken(), {
     httpOnly: false,
     secure: config.cookieSecure,
     maxAge: SESSION_MAX_AGE_SECONDS,
@@ -127,12 +127,12 @@ function buildCsrfOnlyCookie(config: GatewayConfig): string {
 
 function buildClearCookies(config: GatewayConfig): string[] {
   return [
-    serializeCookie(WB_SESSION_COOKIE, "", {
+    serializeCookie(CHAT_SESSION_COOKIE, "", {
       httpOnly: true,
       secure: config.cookieSecure,
       maxAge: 0,
     }),
-    serializeCookie(WB_CSRF_COOKIE, "", {
+    serializeCookie(CHAT_CSRF_COOKIE, "", {
       httpOnly: false,
       secure: config.cookieSecure,
       maxAge: 0,
@@ -162,7 +162,7 @@ function isSameOriginBrowserRequest(req: IncomingMessage): boolean {
 }
 
 function hasValidCsrfPair(req: IncomingMessage, cookies: Record<string, string>): boolean {
-  const csrfCookie = cookies[WB_CSRF_COOKIE] || "";
+  const csrfCookie = cookies[CHAT_CSRF_COOKIE] || "";
   const csrfHeader = String(req.headers["x-csrf-token"] || "");
   return Boolean(csrfCookie && csrfHeader && timingSafeEqualText(csrfCookie, csrfHeader));
 }
@@ -199,12 +199,12 @@ async function readJsonBody(req: IncomingMessage, maxBytes = 64 * 1024): Promise
 }
 
 async function introspectUpstream(
-  config: GatewayConfig,
+  upstreamUrl: string,
   token: string,
   clientIp: string,
 ): Promise<{ status: number; data: Record<string, unknown> }> {
   return new Promise((resolve, reject) => {
-    const target = new URL("/api/workbench/v1/auth/introspect", config.upstreamUrl);
+    const target = new URL("/api/chat/v1/auth/introspect", upstreamUrl);
     const transport = target.protocol === "https:" ? https : http;
     const headers: Record<string, string> = {
       authorization: `Bearer ${token}`,
@@ -349,10 +349,10 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
       return;
     }
 
-    if (pathname === "/wb-auth/status" && method === "GET") {
+    if (pathname === "/chat-auth/status" && method === "GET") {
       if (config.authMode === "single_token") {
         const cookies = parseCookies(req);
-        const extraHeaders = cookies[WB_CSRF_COOKIE]
+        const extraHeaders = cookies[CHAT_CSRF_COOKIE]
           ? undefined
           : { "set-cookie": buildCsrfOnlyCookie(config) };
         sendJson(
@@ -361,7 +361,7 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
           {
             auth_mode: "single_token",
             connected: true,
-            upstream_configured: true,
+            upstream_configured: Boolean(config.upstreamUrl),
           },
           extraHeaders,
         );
@@ -369,21 +369,26 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
       }
       const cookies = parseCookies(req);
       const session = openSession(
-        cookies[WB_SESSION_COOKIE] || "",
+        cookies[CHAT_SESSION_COOKIE] || "",
         config.sessionSecret,
         SESSION_MAX_AGE_MS,
       );
+      const activeUpstream = session ? session.upstreamUrl || config.upstreamUrl : "";
+      const isAllowedUpstream =
+        !config.allowedUpstreams?.length || config.allowedUpstreams.includes(activeUpstream);
+      const connected = Boolean(session && activeUpstream && isAllowedUpstream);
       sendJson(res, 200, {
         auth_mode: "multi_user",
-        connected: session !== null,
-        upstream_configured: true,
+        connected,
+        upstream_configured: Boolean(config.upstreamUrl),
+        ...(connected ? { upstream_url: activeUpstream } : {}),
       });
       return;
     }
 
-    if (pathname === "/wb-auth/connect" && method === "POST") {
+    if (pathname === "/chat-auth/connect" && method === "POST") {
       if (config.authMode !== "multi_user") {
-        sendJson(res, 409, { detail: "当前工作台运行在单令牌固定连接模式" });
+        sendJson(res, 409, { detail: "当前 PenAI Chat 运行在单令牌固定连接模式" });
         return;
       }
       const contentType = String(req.headers["content-type"] || "").toLowerCase();
@@ -410,38 +415,68 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
         sendJson(res, isTooLarge ? 413 : 400, { detail: "请求体无效" });
         return;
       }
+      const rawUpstream = typeof body.upstream_url === "string" ? body.upstream_url.trim() : "";
+      let targetUpstream = "";
+      if (rawUpstream) {
+        try {
+          targetUpstream = normalizeUpstreamUrl(rawUpstream, "upstream_url");
+        } catch {
+          sendJson(res, 422, {
+            detail: "PenAI Core 地址格式无效，请输入有效的 http:// 或 https:// 服务根地址（不含路径、查询参数或凭据）",
+          });
+          return;
+        }
+      } else if (config.upstreamUrl) {
+        targetUpstream = config.upstreamUrl;
+      } else {
+        sendJson(res, 422, { detail: "请输入 PenAI Core 服务地址" });
+        return;
+      }
+      if (config.allowedUpstreams?.length && !config.allowedUpstreams.includes(targetUpstream)) {
+        sendJson(res, 403, { detail: "该 PenAI Core 地址不在 PenAI Chat 允许的上游列表中" });
+        return;
+      }
       const rawToken = typeof body.token === "string" ? body.token.trim() : "";
       if (!rawToken) {
-        sendJson(res, 422, { detail: "请输入工作台访问令牌" });
+        sendJson(res, 422, { detail: "请输入访问令牌" });
         return;
       }
       try {
-        const result = await introspectUpstream(config, rawToken, extractClientIp(req, trustedProxies));
+        const result = await introspectUpstream(targetUpstream, rawToken, extractClientIp(req, trustedProxies));
         if (result.status !== 200) {
-          if (result.status === 401 || result.status === 403) {
-            recordConnectFailure(clientIp);
-          }
+          recordConnectFailure(clientIp);
           sendJson(res, result.status, {
             detail: result.data.detail || "令牌验证未通过，请确认令牌有效且未过期",
           });
           return;
         }
         clearConnectFailures(clientIp);
-        sendJson(res, 200, result.data, {
-          "set-cookie": buildAuthCookies(rawToken, config),
-        });
+        sendJson(
+          res,
+          200,
+          {
+            ...result.data,
+            upstream_url: targetUpstream,
+          },
+          {
+            "set-cookie": buildAuthCookies(rawToken, targetUpstream, config),
+          },
+        );
       } catch (err) {
-        console.error("[workbench-gateway] Upstream introspect failed:", err);
-        sendJson(res, 502, { detail: "无法连接到 PenAI 上游服务" });
+        recordConnectFailure(clientIp);
+        console.error("[chat-gateway] Upstream introspect failed:", err);
+        sendJson(res, 502, {
+          detail: `无法连接到 PenAI Core 服务（${targetUpstream}），请检查地址与网络连通性`,
+        });
       }
       return;
     }
 
-    if (pathname === "/wb-auth/disconnect" && method === "POST") {
+    if (pathname === "/chat-auth/disconnect" && method === "POST") {
       const cookies = parseCookies(req);
       if (config.authMode === "multi_user") {
         const session = openSession(
-          cookies[WB_SESSION_COOKIE] || "",
+          cookies[CHAT_SESSION_COOKIE] || "",
           config.sessionSecret,
           SESSION_MAX_AGE_MS,
         );
@@ -458,18 +493,19 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
       return;
     }
 
-    if (pathname.startsWith("/wb-auth/")) {
+    if (pathname.startsWith("/chat-auth/")) {
       sendJson(res, 404, { detail: "Not Found" });
       return;
     }
 
     if (pathname.startsWith("/api/")) {
-      if (!isAllowedWorkbenchApiPath(pathname)) {
+      if (!isAllowedChatApiPath(pathname)) {
         sendJson(res, 404, { detail: "Not Found" });
         return;
       }
 
       let activeToken: string;
+      let targetUpstream: string;
       let clearCookies: string[] | undefined;
 
       if (config.authMode === "single_token") {
@@ -478,21 +514,22 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
           const isBrowserContext = Boolean(
             req.headers.cookie || req.headers.origin || req.headers["sec-fetch-site"],
           );
-          if ((isBrowserContext || cookies[WB_CSRF_COOKIE]) && !hasValidCsrfPair(req, cookies)) {
+          if ((isBrowserContext || cookies[CHAT_CSRF_COOKIE]) && !hasValidCsrfPair(req, cookies)) {
             sendJson(res, 403, { detail: "请求校验失败，请刷新页面后重试" });
             return;
           }
         }
         activeToken = config.userToken;
+        targetUpstream = config.upstreamUrl;
       } else {
         const cookies = parseCookies(req);
         const session = openSession(
-          cookies[WB_SESSION_COOKIE] || "",
+          cookies[CHAT_SESSION_COOKIE] || "",
           config.sessionSecret,
           SESSION_MAX_AGE_MS,
         );
         if (!session) {
-          sendJson(res, 401, { detail: "未连接工作台或会话已过期，请输入访问令牌" });
+          sendJson(res, 401, { detail: "未连接 PenAI Chat 或会话已过期，请输入访问令牌" });
           return;
         }
         if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
@@ -501,12 +538,31 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
             return;
           }
         }
+        targetUpstream = session.upstreamUrl || config.upstreamUrl;
+        if (!targetUpstream) {
+          sendJson(
+            res,
+            401,
+            { detail: "未连接 PenAI Chat 或服务地址未配置，请重新连接" },
+            { "set-cookie": buildClearCookies(config) },
+          );
+          return;
+        }
+        if (config.allowedUpstreams?.length && !config.allowedUpstreams.includes(targetUpstream)) {
+          sendJson(
+            res,
+            403,
+            { detail: "当前会话关联的 PenAI Core 地址已不在允许列表中，请重新连接" },
+            { "set-cookie": buildClearCookies(config) },
+          );
+          return;
+        }
         activeToken = session.token;
         clearCookies = buildClearCookies(config);
       }
 
       await forwardApiRequest(req, res, {
-        upstreamUrl: config.upstreamUrl,
+        upstreamUrl: targetUpstream,
         token: activeToken,
         trustedProxies,
         clearAuthCookiesOn401: clearCookies,
@@ -520,7 +576,7 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
     }
 
     if (!fs.existsSync(staticRoot)) {
-      sendJson(res, 404, { detail: "工作台前端构建产物不存在" });
+      sendJson(res, 404, { detail: "PenAI Chat 前端构建产物不存在" });
       return;
     }
 
@@ -531,7 +587,7 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
     }
 
     if (!fs.existsSync(indexHtml)) {
-      sendJson(res, 404, { detail: "工作台前端构建产物不存在" });
+      sendJson(res, 404, { detail: "PenAI Chat 前端构建产物不存在" });
       return;
     }
     serveFile(res, indexHtml, true);
@@ -539,7 +595,7 @@ export function createGatewayServer(config: GatewayConfig): http.Server {
 
   return http.createServer((req, res) => {
     handleRequest(req, res).catch((err) => {
-      console.error("[workbench-gateway] Unhandled request error:", err);
+      console.error("[chat-gateway] Unhandled request error:", err);
       if (!res.headersSent) {
         sendJson(res, 500, { detail: "网关内部错误" });
       } else if (!res.writableEnded) {

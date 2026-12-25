@@ -2,11 +2,12 @@ import crypto from "node:crypto";
 
 export interface SealedSessionPayload {
   token: string;
+  upstreamUrl?: string;
   issuedAt: number;
 }
 
 function deriveKey(secret: string): Buffer {
-  return Buffer.from(crypto.hkdfSync("sha256", Buffer.from(secret, "utf8"), Buffer.alloc(0), Buffer.from("penai-workbench-session-v1"), 32));
+  return Buffer.from(crypto.hkdfSync("sha256", Buffer.from(secret, "utf8"), Buffer.alloc(0), Buffer.from("penai-chat-session-v1"), 32));
 }
 
 export function sealSession(payload: SealedSessionPayload, secret: string): string {
@@ -41,6 +42,9 @@ export function openSession(
     if (typeof parsed.token !== "string" || !parsed.token || typeof parsed.issuedAt !== "number") {
       return null;
     }
+    if (parsed.upstreamUrl !== undefined && (typeof parsed.upstreamUrl !== "string" || !parsed.upstreamUrl)) {
+      return null;
+    }
     const now = Date.now();
     if (
       !Number.isFinite(parsed.issuedAt) ||
@@ -49,7 +53,11 @@ export function openSession(
     ) {
       return null;
     }
-    return { token: parsed.token, issuedAt: parsed.issuedAt };
+    return {
+      token: parsed.token,
+      ...(parsed.upstreamUrl ? { upstreamUrl: parsed.upstreamUrl } : {}),
+      issuedAt: parsed.issuedAt,
+    };
   } catch {
     return null;
   }

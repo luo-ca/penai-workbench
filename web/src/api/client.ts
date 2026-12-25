@@ -2,8 +2,8 @@ import axios, { type InternalAxiosRequestConfig } from "axios";
 import { ChangeCancelledError } from "./errors";
 
 export function csrfToken(): string {
-  const entry = document.cookie.split("; ").find((item) => item.startsWith("penai_wb_csrf="));
-  return entry ? decodeURIComponent(entry.slice("penai_wb_csrf=".length)) : "";
+  const entry = document.cookie.split("; ").find((item) => item.startsWith("penai_chat_csrf="));
+  return entry ? decodeURIComponent(entry.slice("penai_chat_csrf=".length)) : "";
 }
 
 export interface ChangeReview {
@@ -63,10 +63,10 @@ api.interceptors.response.use(
     }
     const url = config?.url || "";
     const isAuthProbe =
-      url === "/wb-auth/status" ||
-      url === "/wb-auth/connect" ||
-      url === "/wb-auth/disconnect" ||
-      url === "/api/workbench/v1/auth/introspect";
+      url === "/chat-auth/status" ||
+      url === "/chat-auth/connect" ||
+      url === "/chat-auth/disconnect" ||
+      url === "/api/chat/v1/auth/introspect";
     if (error?.response?.status === 401 && !isAuthProbe) {
       notifyAuthExpired();
     }

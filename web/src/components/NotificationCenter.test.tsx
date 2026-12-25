@@ -117,7 +117,7 @@ describe("NotificationCenter & NotificationToast", () => {
           detail_url: "/mobile?tab=chat&conversation=42",
         }),
       ),
-    ).toBe("/workbench/conversations/42");
+    ).toBe("/chat/conversations/42");
   });
 
   it("selects popup policy only for critical nodes and sanitizes markdown summary", () => {

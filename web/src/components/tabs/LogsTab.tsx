@@ -4,6 +4,7 @@ import api from "../../api/client";
 import { apiErrorMessage, isCanceledError } from "../../api/errors";
 import type { LogRec } from "../../api/types";
 import { Checkbox, fmtTime } from "../../ui";
+import { browserTimeZone } from "../../ui/format";
 import { cn } from "../../ui/cn";
 import { ActionEntityLink, FindingEntityLink } from "../EntityLinks";
 
@@ -348,7 +349,7 @@ export default function LogsTab({
             </button>
           )}
           <a
-            href={`/api/tasks/${taskId}/logs/download`}
+            href={`/api/tasks/${taskId}/logs/download?tz=${encodeURIComponent(browserTimeZone())}`}
             download
             className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-0.5 text-ink-2 transition-colors hover:bg-hover"
           >

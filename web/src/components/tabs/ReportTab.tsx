@@ -13,7 +13,6 @@ export default function ReportTab({
   taskId: number;
   readOnly?: boolean;
   hasReport?: boolean;
-  operationMode?: string | null;
 }) {
   const [report, setReport] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
